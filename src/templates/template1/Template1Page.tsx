@@ -1,3 +1,4 @@
+import { pressAssetUrl, publicationAvatarUrl } from "@/lib/pressAssetUrl";
 import { Template1Header } from "./Template1Header";
 import { Template1Footer } from "./Template1Footer";
 import { PressCommercialAd } from "@/components/home/PressCommercialAd";
@@ -59,9 +60,10 @@ export function Template1Page({ data }: { data?: any }) {
   const shouldShow404 = data?.status !== 'published' && !isAdmin;
 
   const getAvatarUrl = () => {
-    if (data?.authorAvatar) return data.authorAvatar;
-    if ((!data || (data.authorId != null && String(data.authorId) === user?.userId)) && user?.avatarUrl) return user.avatarUrl;
-    return fallbackAvatar;
+    const authorPhoto = publicationAvatarUrl(data?.authorAvatar);
+    if (authorPhoto) return authorPhoto;
+    if ((!data || (data.authorId != null && String(data.authorId) === user?.userId)) && user?.avatarUrl) return publicationAvatarUrl(user.avatarUrl) || pressAssetUrl(fallbackAvatar);
+    return pressAssetUrl(fallbackAvatar);
   };
 
   const authorName = data?.authorName || user?.displayName || user?.email || "Unknown Author";
@@ -72,14 +74,14 @@ export function Template1Page({ data }: { data?: any }) {
   const getLicenseDetails = (licenseKey) => {
     switch (licenseKey) {
       case 'ORP_HUMMINGBIRD':
-        return { name: 'OpenRockets® Hummingbird', icon: '/brand/licences/hummingbird.png', link: 'https://press.openrockets.com/licenses/hummingbird' };
+        return { name: 'OpenRockets® Hummingbird', icon: pressAssetUrl("/brand/licences/hummingbird.png"), link: 'https://press.openrockets.com/licenses/hummingbird' };
       case 'ORP_KANGAROO':
-        return { name: 'OpenRockets® Kangaroo', icon: '/brand/licences/kangarooo.png', link: 'https://press.openrockets.com/licenses/kangaroo' };
+        return { name: 'OpenRockets® Kangaroo', icon: pressAssetUrl("/brand/licences/kangarooo.png"), link: 'https://press.openrockets.com/licenses/kangaroo' };
       case 'CC':
-        return { name: 'Creative Commons®', icon: '/brand/licences/creativecommons_usethisforall.png', link: 'https://creativecommons.org/licenses/by/4.0/' };
+        return { name: 'Creative Commons®', icon: pressAssetUrl("/brand/licences/creativecommons_usethisforall.png"), link: 'https://creativecommons.org/licenses/by/4.0/' };
       case 'ORP_BEAVER':
       default:
-        return { name: 'OpenRockets® Beaver', icon: '/brand/licences/beaver,png.png', link: 'https://press.openrockets.com/licenses/beaver' };
+        return { name: 'OpenRockets® Beaver', icon: pressAssetUrl("/brand/licences/beaver,png.png"), link: 'https://press.openrockets.com/licenses/beaver' };
     }
   };
   const { name: lName, icon: lIcon, link: lLink } = getLicenseDetails(data?.license || 'ORP_BEAVER');
@@ -236,7 +238,7 @@ export function Template1Page({ data }: { data?: any }) {
     : []; // fallback used later if empty
 
   // 3D Model state
-  const modelList = fileUrls.length > 0 ? fileUrls : ['/brand/FinalBaseMesh.obj', '/brand/FinalBaseMesh.obj', '/brand/FinalBaseMesh.obj'];
+  const modelList = fileUrls.length > 0 ? fileUrls : [pressAssetUrl("/brand/FinalBaseMesh.obj"), pressAssetUrl("/brand/FinalBaseMesh.obj"), pressAssetUrl("/brand/FinalBaseMesh.obj")];
   const [activeModelIndex, setActiveModelIndex] = useState(0);
   const [isModelHovered, setIsModelHovered] = useState(false);
   const [isModelInteracting, setIsModelInteracting] = useState(false);
@@ -441,7 +443,9 @@ export function Template1Page({ data }: { data?: any }) {
             <div translate="no" className="notranslate artifact-author-block">
               <div className="artifact-author-profile">
                 <img 
-                  src={getAvatarUrl()} 
+                  src={getAvatarUrl()}
+                  referrerPolicy="no-referrer"
+                  onError={e => { const fallback = pressAssetUrl(fallbackAvatar); if (!e.currentTarget.src.endsWith(fallbackAvatar)) e.currentTarget.src = fallback; }} 
                   alt="Profile" 
                   style={{ width: '32px', height: '32px', borderRadius: '50%', objectFit: 'cover' }} 
                 />
@@ -457,7 +461,7 @@ export function Template1Page({ data }: { data?: any }) {
                 </span>
                 
                 <div className="artifact-views">
-                  <img src="/brand/views_icon.png" alt="Views" style={{ width: '20px', height: '20px', objectFit: 'contain' }} />
+                  <img src={pressAssetUrl("/brand/views_icon.png")} alt="Views" style={{ width: '20px', height: '20px', objectFit: 'contain' }} />
                   <span style={{ fontFamily: '"Noto Sans", sans-serif', fontSize: '1rem', color: '#6b7280', fontWeight: 500 }}>
                     {data?.viewCount || 0}
                   </span>
@@ -478,7 +482,7 @@ export function Template1Page({ data }: { data?: any }) {
           {isPDF && (
             <div className="no-print" style={{ width: '100%', marginBottom: '2rem' }}>
               <Suspense fallback={<div style={{padding: '2rem', textAlign: 'center'}}>Loading Viewer...</div>}>
-<PDFViewerBox files={fileUrls.length > 0 ? fileUrls : ['/sample1.pdf']} />
+<PDFViewerBox files={fileUrls.length > 0 ? fileUrls : [pressAssetUrl("/sample1.pdf")]} />
 </Suspense>
             </div>
           )}
@@ -548,7 +552,7 @@ export function Template1Page({ data }: { data?: any }) {
                     }}
                   >
                     <video
-                      src="/728472842748274.mp4"
+                      src={pressAssetUrl("/728472842748274.mp4")}
                       autoPlay
                       loop
                       muted
@@ -612,9 +616,9 @@ export function Template1Page({ data }: { data?: any }) {
               <Suspense fallback={<div style={{padding: '2rem', textAlign: 'center'}}>Loading Viewer...</div>}>
 <CodeViewerBox 
                 initialFiles={fileUrls.length > 0 ? fileUrls.map(u => ({ url: u, name: u.split('/').pop() || 'code' })) : [
-                  { url: "/brand/18-basemodel.rar", name: "18-basemodel.rar" },
-                  { url: "/brand/index.html", name: "index.html" },
-                  { url: "/brand/vite.config.ts", name: "vite.config.ts" }
+                  { url: pressAssetUrl("/brand/18-basemodel.rar"), name: "18-basemodel.rar" },
+                  { url: pressAssetUrl("/brand/index.html"), name: "index.html" },
+                  { url: pressAssetUrl("/brand/vite.config.ts"), name: "vite.config.ts" }
                 ]}
                 licenseName={lName} 
                 licenseIcon={lIcon}
@@ -653,7 +657,7 @@ export function Template1Page({ data }: { data?: any }) {
               onClick={handlePrint}
               style={{ padding: '8px 24px', backgroundColor: '#000', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '0.95rem', fontWeight: 500, cursor: 'pointer', fontFamily: '"Noto Sans", sans-serif', display: 'flex', alignItems: 'center', gap: '8px' }}
             >
-              <img src="/upload_3d_icon.png" alt="Download abstract" style={{ width: '20px', height: '20px', objectFit: 'contain' }} />
+              <img src={pressAssetUrl("/upload_3d_icon.png")} alt="Download abstract" style={{ width: '20px', height: '20px', objectFit: 'contain' }} />
               {downloadText}
             </button>
             <button 
@@ -664,7 +668,7 @@ export function Template1Page({ data }: { data?: any }) {
               {isDownloading ? (
                 <div style={{ width: '20px', height: '20px', borderRadius: '50%', border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', animation: 'spin 1s linear infinite' }} />
               ) : (
-                <img src="/paper_clip_3d.png" alt="Download all" style={{ width: '20px', height: '20px', objectFit: 'contain' }} />
+                <img src={pressAssetUrl("/paper_clip_3d.png")} alt="Download all" style={{ width: '20px', height: '20px', objectFit: 'contain' }} />
               )}
               {isDownloading ? "Processing..." : "Download all"}
             </button>
@@ -672,7 +676,7 @@ export function Template1Page({ data }: { data?: any }) {
               onClick={handlePrint}
               style={{ padding: '8px 24px', backgroundColor: '#000', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '0.95rem', fontWeight: 500, cursor: 'pointer', fontFamily: '"Noto Sans", sans-serif', display: 'flex', alignItems: 'center', gap: '8px' }}
             >
-              <img src="/hard_drive_3d_icon.png" alt="Print" style={{ width: '20px', height: '20px', objectFit: 'contain' }} />
+              <img src={pressAssetUrl("/hard_drive_3d_icon.png")} alt="Print" style={{ width: '20px', height: '20px', objectFit: 'contain' }} />
               Print
             </button>
           </div>
@@ -699,7 +703,7 @@ export function Template1Page({ data }: { data?: any }) {
                 <a key={idx} href={link.url} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none' }}>
                   <div style={{ border: "1px solid #000", borderRadius: "8px", overflow: "hidden", backgroundColor: "#fff", cursor: "pointer" }}>
                     <div style={{ display: 'flex', alignItems: 'center', backgroundColor: '#000', padding: '12px 16px', borderBottom: '1px solid #000' }}>
-                      <img src="/brand/983473984834.png" alt="Icon" style={{ width: '22px', height: '22px', marginRight: '12px' }} />
+                      <img src={pressAssetUrl("/brand/983473984834.png")} alt="Icon" style={{ width: '22px', height: '22px', marginRight: '12px' }} />
                       <h3 style={{ margin: 0, fontFamily: '"Noto Sans", sans-serif', fontSize: '16px', fontWeight: 600, color: '#fff' }}>
                         {link.customName || link.title || `Link ${idx + 1}`}
                       </h3>
@@ -757,7 +761,7 @@ export function Template1Page({ data }: { data?: any }) {
                 onClick={handleCopyBib}
                 style={{ padding: '8px 24px', backgroundColor: '#000', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '0.95rem', fontWeight: 500, cursor: 'pointer', fontFamily: '"Noto Sans", sans-serif', display: 'flex', alignItems: 'center', gap: '8px' }}
               >
-                <img src="/bibtex_badge.png" alt="Copy BibTeX" style={{ width: '20px', height: '20px', objectFit: 'contain' }} />
+                <img src={pressAssetUrl("/bibtex_badge.png")} alt="Copy BibTeX" style={{ width: '20px', height: '20px', objectFit: 'contain' }} />
                 {isResearch ? 'Copy Bibliography' : 'Copy Citation'}
               </button>
               
@@ -765,7 +769,7 @@ export function Template1Page({ data }: { data?: any }) {
                 onClick={handleCopyLink}
                 style={{ padding: '8px 24px', backgroundColor: '#000', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '0.95rem', fontWeight: 500, cursor: 'pointer', fontFamily: '"Noto Sans", sans-serif', display: 'flex', alignItems: 'center', gap: '8px' }}
               >
-                <img src="/paper_clip_3d.png" alt="Copy link" style={{ width: '20px', height: '20px', objectFit: 'contain' }} />
+                <img src={pressAssetUrl("/paper_clip_3d.png")} alt="Copy link" style={{ width: '20px', height: '20px', objectFit: 'contain' }} />
                 {linkCopied ? "Copied" : "Copy link"}
               </button>
             </div>
@@ -786,7 +790,7 @@ export function Template1Page({ data }: { data?: any }) {
                   return (
                     <div key={`badge-${idx}`} style={{ display: 'flex' }}>
                       <img 
-                        src={labelInfo.image} 
+                        src={pressAssetUrl(labelInfo.image)} 
                         alt={labelInfo.name} 
                         style={{ height: '7rem', width: 'auto', objectFit: 'contain' }} 
                       />

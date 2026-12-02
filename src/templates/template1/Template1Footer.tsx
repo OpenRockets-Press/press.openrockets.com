@@ -1,3 +1,4 @@
+import { pressAssetUrl } from "@/lib/pressAssetUrl";
 import { useState, useEffect, useMemo } from "react";
 import type { HomeInfoModalKind } from "@/components/home/HomeInfoModal";
 
@@ -9,7 +10,7 @@ export function Template1Footer({ onOpenInfo }: Template1FooterProps) {
   const [publisher, setPublisher] = useState<any>(null);
 
   useEffect(() => {
-    fetch("/config/publishers.json")
+    fetch(pressAssetUrl("/config/publishers.json"))
       .then(res => res.json())
       .then(data => {
         const scienteen = data.publishers.find((p: any) => p.id === "scienteen");
@@ -37,7 +38,7 @@ export function Template1Footer({ onOpenInfo }: Template1FooterProps) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', alignItems: 'flex-start', textAlign: 'left', maxWidth: '800px' }}>
           {publisher && (
             <>
-              <img src={publisher.logoUrl} alt={pubName} style={{ height: '4rem', width: 'auto', marginBottom: '10px' }} />
+              <img src={pressAssetUrl(publisher.logoUrl)} alt={pubName} style={{ height: '4rem', width: 'auto', marginBottom: '10px' }} />
               <p style={{ fontSize: '16px', lineHeight: '1.6', color: '#000000' }}>
                 {publisher.about}
               </p>
@@ -67,7 +68,7 @@ export function Template1Footer({ onOpenInfo }: Template1FooterProps) {
           <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
             <a href="https://openrockets.com/press" target="_blank" rel="noreferrer">
               <img 
-                src="/brand/271742354.png" 
+                src={pressAssetUrl("/brand/271742354.png")} 
                 alt="OpenRockets Logo" 
                 style={{ height: '1.5rem', width: 'auto', filter: 'none', display: 'block' }} 
               />

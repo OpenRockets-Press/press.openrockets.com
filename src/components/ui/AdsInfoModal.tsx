@@ -1,3 +1,4 @@
+import { pressAssetUrl } from "@/lib/pressAssetUrl";
 import { useState, useEffect } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faInfoCircle, faTimes } from "@fortawesome/free-solid-svg-icons";
@@ -42,7 +43,7 @@ export function AdsInfoModal({ onClose, title, icon, children, noLoading }: AdsI
       >
         <div className="ads-modal-header sidebar-header" style={{ margin: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }}>
           <div className="sidebar-header-left">
-            {icon ? icon : <img src="/brand/ad-info-icon.png" alt="Info" style={{ width: 22, height: 22, marginRight: 8 }} />}
+            {icon ? icon : <img src={pressAssetUrl("/brand/ad-info-icon.png")} alt="Info" style={{ width: 22, height: 22, marginRight: 8 }} />}
             <h3 id="ads-modal-title">{title || "Why?"}</h3>
           </div>
           <button type="button" className="ads-modal-close-btn" onClick={onClose} aria-label="Close modal">
@@ -65,7 +66,7 @@ export function AdsInfoModal({ onClose, title, icon, children, noLoading }: AdsI
               {children ? children : (
                 <>
                   <img 
-                    src="/brand/ad-modal-logo.png" 
+                    src={pressAssetUrl("/brand/ad-modal-logo.png")} 
                     alt="OpenRockets Ads Logo" 
                     className="ads-modal-logo" 
                   />

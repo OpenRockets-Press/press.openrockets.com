@@ -1,3 +1,4 @@
+import { pressAssetUrl } from "@/lib/pressAssetUrl";
 import { useSyncExternalStore } from "react";
 import { accountGreeting, accountAvatarFallback } from "@/lib/accountPresentation";
 import { getSessionUser, subscribeSession, signInHref, fallbackAvatar } from "@/lib/authStore";
@@ -30,7 +31,7 @@ export function Template1Header({ onOpenInfo }: Template1HeaderProps) {
   <img 
     className="brand-mark" 
     style={{ height: "3rem", width: "auto" }} 
-    src="/brand/welcomepage2.png" 
+    src={pressAssetUrl("/brand/welcomepage2.png")} 
     alt="Scienteen Library of Science" 
     loading="eager" 
   />
@@ -40,7 +41,7 @@ export function Template1Header({ onOpenInfo }: Template1HeaderProps) {
             <LanguagePicker />
             <a className="press-account-capsule" href={session?"/profile":signInHref()} onClick={e=>{if(!session)e.currentTarget.href=signInHref();}}>
               <span className="press-account-label notranslate">{session?accountGreeting(session.displayName):"Sign in"}</span>
-              <img className="profile-avatar-img" src={session?.avatarUrl||accountAvatarFallback} alt="" referrerPolicy="no-referrer" onError={e=>{if(!e.currentTarget.src.endsWith(fallbackAvatar))e.currentTarget.src=fallbackAvatar;}} />
+              <img className="profile-avatar-img" src={session?.avatarUrl||accountAvatarFallback} alt="" referrerPolicy="no-referrer" onError={e=>{if(!e.currentTarget.src.endsWith(fallbackAvatar))e.currentTarget.src=pressAssetUrl(fallbackAvatar);}} />
             </a>
           </nav>
 

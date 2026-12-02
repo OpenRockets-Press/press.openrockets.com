@@ -1,3 +1,4 @@
+import { pressAssetUrl } from "@/lib/pressAssetUrl";
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -42,7 +43,7 @@ export function AlertModal({ isOpen, onClose, title, message, showSupportLink }:
       >
         <div className="ads-modal-header sidebar-header" style={{ margin: 0, borderBottomLeftRadius: 0, borderBottomRightRadius: 0 }}>
           <div className="sidebar-header-left">
-            <img src="/brand/ad-info-icon.png" alt="Info" style={{ width: 22, height: 22, marginRight: 8 }} />
+            <img src={pressAssetUrl("/brand/ad-info-icon.png")} alt="Info" style={{ width: 22, height: 22, marginRight: 8 }} />
             <h3 id="alert-modal-title">{title}</h3>
           </div>
           <button type="button" className="ads-modal-close-btn" onClick={onClose} aria-label="Close modal">

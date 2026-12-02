@@ -1,3 +1,4 @@
+import { pressAssetUrl } from "@/lib/pressAssetUrl";
 import { useState, useEffect } from 'react';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { prism } from 'react-syntax-highlighter/dist/esm/styles/prism';
@@ -400,7 +401,7 @@ export function CodeViewerBox({ initialFiles, licenseName, licenseIcon, licenseL
                     <button 
                       style={{ padding: '8px 24px', backgroundColor: '#000', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '0.95rem', fontWeight: 500, cursor: 'pointer', fontFamily: '"Noto Sans", sans-serif', display: 'flex', alignItems: 'center', gap: '8px' }}
                     >
-                      <img src="/paper_clip_3d.png" alt="Download all" style={{ width: '20px', height: '20px', objectFit: 'contain' }} />
+                      <img src={pressAssetUrl("/paper_clip_3d.png")} alt="Download all" style={{ width: '20px', height: '20px', objectFit: 'contain' }} />
                       Download all
                     </button>
                   </div>
