@@ -34,6 +34,19 @@ jobs:
       - name: Build Application
         run: bunx --bun vite build
 
+      - name: Verify publisher mirror build references
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          const html=readFileSync('dist/index.html','utf8');
+          const paths=[...html.matchAll(/(?:src|href)="([^"]*\/assets\/[^"]+)"/g)].map(m=>m[1]);
+          assert.ok(paths.length>2,'Expected generated JS and CSS entry assets');
+          for(const path of paths)assert.ok(path.startsWith('https://press.openrockets.com/assets/'),'Mirror asset must use canonical origin: '+path);
+          assert.ok(paths.some(p=>p.endsWith('.js'))&&paths.some(p=>p.endsWith('.css')));
+          console.log('Publisher mirror build references verified:',paths.length);
+          NODE
+
       - name: Deploy via Native SSH and SCP
         env:
           SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
@@ -107,4 +120,33 @@ jobs:
             }
           }
           throw last;
+          NODE
+
+
+      - name: Verify canonical publisher asset delivery
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const press='https://press.openrockets.com';
+          const mirror='https://scienteen.com';
+          const headers={Origin:mirror,'User-Agent':'Mozilla/5.0'};
+          const page=await fetch(press+'/mirror-check-'+Date.now(),{headers,cache:'no-store',signal:AbortSignal.timeout(15000)});
+          assert.equal(page.status,200);
+          const html=await page.text();
+          const assets=[...html.matchAll(/(?:src|href)="(https:\/\/press\.openrockets\.com\/assets\/[^"]+)"/g)].map(m=>m[1]);
+          assert.ok(assets.length>2,'Expected canonical absolute asset URLs');
+          for(const asset of assets){
+            const res=await fetch(asset,{headers,signal:AbortSignal.timeout(15000)});
+            assert.equal(res.status,200,asset);
+            const mime=res.headers.get('content-type')||'';
+            assert.ok(asset.endsWith('.css')?mime.includes('text/css'):/javascript/.test(mime),asset+' '+mime);
+            const cors=res.headers.get('access-control-allow-origin');
+            assert.ok(cors==='*'||cors===mirror,'Cross-origin asset not allowed: '+asset);
+            await res.arrayBuffer();
+          }
+          const api=await fetch(press+'/api/health',{headers,signal:AbortSignal.timeout(15000)});
+          assert.equal(api.status,200);
+          assert.ok((api.headers.get('content-type')||'').includes('application/json'));
+          assert.equal((await api.json()).status,'ok');
+          console.log('Publisher mirror assets and API verified.');
           NODE

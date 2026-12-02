@@ -8,6 +8,8 @@ const __dirname = path.dirname(__filename)
 
 // https://vite.dev/config/
 export default defineConfig({
+  // Publisher mirrors load the same immutable bundles as the canonical Press deployment.
+  base: 'https://press.openrockets.com/',
   plugins: [react()],
   resolve: {
     alias: {

@@ -319,6 +319,8 @@ app.get('*', async (c) => {
       }
     }
 
+    // Avoid stale entry documents on publisher mirrors.
+    c.header('Cache-Control', 'no-store');
     return c.html(html);
   } catch (e) {
     return c.text('Frontend build not found. Please run npm run build.', 500);

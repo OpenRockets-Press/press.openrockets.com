@@ -103,7 +103,7 @@ export function Template1Page({ data }: { data?: any }) {
             setGeneralTags(parsedTags.filter((t: any) => t.type === 'general'));
           } else {
             // If they are just IDs, fallback to fetching
-            fetch('/config/hashtags.json')
+            fetch(`${getApiBaseUrl()}/config/hashtags.json`)
               .then(res => res.json())
               .then(config => {
                  const all = config.hashtags || config;
@@ -120,7 +120,7 @@ export function Template1Page({ data }: { data?: any }) {
     }
 
     // Fallback for mock preview
-    fetch('/config/hashtags.json')
+    fetch(`${getApiBaseUrl()}/config/hashtags.json`)
       .then(res => res.json())
       .then(config => {
          const all = config.hashtags || config;

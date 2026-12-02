@@ -56,7 +56,7 @@ export const onRequest: PagesFunction = async (context) => {
       status: 200,
       headers: {
         "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": "public, max-age=300, s-maxage=600",
+        "Cache-Control": "no-store",
       },
     });
   } catch (err) {
