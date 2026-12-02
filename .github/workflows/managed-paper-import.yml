@@ -1,0 +1,109 @@
+name: Managed research paper import
+run-name: Press manuscript import ${{ inputs.transfer_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      transfer_id:
+        description: Transfer identifier
+        required: true
+        type: string
+      mode:
+        description: Stage privately or submit previously staged PDFs
+        type: choice
+        required: true
+        default: stage
+        options:
+          - stage
+          - submit
+      license1:
+        description: Author-approved license for the stigma paper
+        type: choice
+        default: not_selected
+        options:
+          - not_selected
+          - ORP_BEAVER
+          - ORP_EAGLE
+          - ORP_KANGAROO
+      license2:
+        description: Author-approved license for the biological mechanisms paper
+        type: choice
+        default: not_selected
+        options:
+          - not_selected
+          - ORP_BEAVER
+          - ORP_EAGLE
+          - ORP_KANGAROO
+permissions:
+  contents: read
+concurrency:
+  group: press-managed-import
+  cancel-in-progress: false
+jobs:
+  import:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare private archive
+        if: inputs.mode == 'stage'
+        env:
+          PART_01: ${{ secrets.PRESS_IMPORT_PART_01 }}
+          PART_02: ${{ secrets.PRESS_IMPORT_PART_02 }}
+          PART_03: ${{ secrets.PRESS_IMPORT_PART_03 }}
+          PART_04: ${{ secrets.PRESS_IMPORT_PART_04 }}
+          PART_05: ${{ secrets.PRESS_IMPORT_PART_05 }}
+          PART_06: ${{ secrets.PRESS_IMPORT_PART_06 }}
+          PART_07: ${{ secrets.PRESS_IMPORT_PART_07 }}
+          PART_08: ${{ secrets.PRESS_IMPORT_PART_08 }}
+          PART_09: ${{ secrets.PRESS_IMPORT_PART_09 }}
+          PART_10: ${{ secrets.PRESS_IMPORT_PART_10 }}
+          PART_11: ${{ secrets.PRESS_IMPORT_PART_11 }}
+          PART_12: ${{ secrets.PRESS_IMPORT_PART_12 }}
+        run: |
+          umask 077
+          python3 - <<'PY'
+          import os, base64, hashlib, pathlib
+          chunks = [os.environ[f'PART_{i:02d}'] for i in range(1,13)]
+          data=base64.b64decode(''.join(chunks),validate=True)
+          assert hashlib.sha256(data).hexdigest() == '3c9df70e4023ffc2fabc6cb3fd2547b52c0351f6c75bf5e7fcfa02a9c8ed5d47', 'Archive integrity check failed'
+          pathlib.Path(os.environ['RUNNER_TEMP'],'press-import.zip').write_bytes(data)
+          PY
+      - name: Stage or submit on the authorized VPS
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          USER: ${{ secrets.VPS_USERNAME }}
+          MODE: ${{ inputs.mode }}
+          LICENSE1: ${{ inputs.license1 }}
+          LICENSE2: ${{ inputs.license2 }}
+          TRANSFER: ${{ inputs.transfer_id }}
+        run: |
+          set -euo pipefail
+          [[ "$TRANSFER" =~ ^[a-zA-Z0-9-]{1,80}$ ]]
+          [[ "$HOST" =~ ^[a-zA-Z0-9.:-]+$ && "$USER" =~ ^[a-zA-Z0-9_-]+$ ]]
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_rsa
+          chmod 600 ~/.ssh/id_rsa
+          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts
+          remote="$USER@$HOST"
+          if [[ "$MODE" == stage ]]; then
+            ssh "$remote" 'umask 077; mkdir -p ~/.press-imports/epilepsy-2026-12-03; chmod 700 ~/.press-imports ~/.press-imports/epilepsy-2026-12-03'
+            scp "$RUNNER_TEMP/press-import.zip" "$remote:.press-imports/epilepsy-2026-12-03/packet-$TRANSFER.zip"
+            ssh "$remote" "cd ~/.press-imports/epilepsy-2026-12-03 && printf '%s  %s\\n' '3c9df70e4023ffc2fabc6cb3fd2547b52c0351f6c75bf5e7fcfa02a9c8ed5d47' 'packet-$TRANSFER.zip' | sha256sum -c - && mv -f 'packet-$TRANSFER.zip' packet.zip && chmod 600 packet.zip"
+            echo 'Both original PDFs and metadata staged privately. No publication license or account verification has been fabricated.'
+          elif [[ "$MODE" == submit ]]; then
+            for license in "$LICENSE1" "$LICENSE2"; do
+              case "$license" in ORP_BEAVER|ORP_EAGLE|ORP_KANGAROO) ;; *) echo 'Select author-approved licenses for both papers.'; exit 1;; esac
+            done
+            ssh "$remote" "cd ~/.press-imports/epilepsy-2026-12-03 && printf '%s  packet.zip\\n' '3c9df70e4023ffc2fabc6cb3fd2547b52c0351f6c75bf5e7fcfa02a9c8ed5d47' | sha256sum -c - && umask 077 && python3 -c 'import zipfile; z=zipfile.ZipFile(\"packet.zip\"); names=[\"submission-metadata.json\",\"01-epilepsy-stigma.pdf\",\"02-epilepsy-biological-mechanisms.pdf\"]; assert sorted(z.namelist())==sorted(names); [z.extract(n,\".\") for n in names]'"
+            # Use checked-out importer, not a potentially older deployed copy.
+            scp scripts/import-managed-papers.ts "$remote:.press-imports/epilepsy-2026-12-03/importer.ts"
+            ssh "$remote" "set -eu; cd ~/press.openrockets.com; export PATH=\$HOME/.bun/bin:\$PATH; mkdir -p scripts; tmp=scripts/.managed-import-$TRANSFER.ts; cp ~/.press-imports/epilepsy-2026-12-03/importer.ts \"\$tmp\"; trap 'rm -f \"\$tmp\"' EXIT; bun \"\$tmp\" \"\$HOME/.press-imports/epilepsy-2026-12-03\" '$LICENSE1' '$LICENSE2'"
+          else
+            exit 1
+          fi
+      - name: Remove runner copy
+        if: always()
+        run: rm -f "$RUNNER_TEMP/press-import.zip" ~/.ssh/id_rsa
