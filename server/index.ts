@@ -34,6 +34,7 @@ import { cronRouter } from './routes/cron';
 import { ogRouter } from './routes/og';
 import { createAuthRouter } from './auth/accounts';
 import { ensurePressUser } from './auth/press-user';
+import { frameDocument, nativeUnit } from '../src/lib/pressCommercialAds';
 
 // Middleware
 // The callback query contains an Accounts credential; never log it.
@@ -117,6 +118,16 @@ app.route('/api/storage', storageRouter);
 app.route('/api/audit-logs', auditRouter);
 app.route('/api/cron', cronRouter);
 app.route('/api/og', ogRouter);
+
+// Serve the original publisher native tag as parser-loaded HTML.
+app.get('/ad-frames/native', c => {
+  const token = c.req.query('token') || '';
+  if (!/^[a-zA-Z0-9-]{1,80}$/.test(token)) return c.text('Invalid ad frame',400);
+  c.header('Cache-Control','private, no-store');
+  c.header('Content-Security-Policy',"sandbox allow-scripts allow-popups; frame-ancestors 'self'");
+  c.header('Referrer-Policy','origin');
+  return c.html(frameDocument(nativeUnit,token));
+});
 
 // Basic Health Check
 app.get('/api/health', (c) => {

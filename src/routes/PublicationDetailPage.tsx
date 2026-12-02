@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PressCommercialAd } from "@/components/home/PressCommercialAd";
 import { useParams, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { getPublicationByPubId, downloadPublication, toUserFacingError } from "@/lib/api";
@@ -134,6 +135,7 @@ export function PublicationDetailPage() {
           </Link>
         </div>
       </section>
+      {publication.status === "published" && <PressCommercialAd placement="footer" />}
     </main>
   );
 }

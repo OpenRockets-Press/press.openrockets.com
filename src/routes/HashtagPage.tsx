@@ -37,7 +37,7 @@ export function HashtagPage() {
   const { search, setSearch, selectedHashtags, setSelectedHashtags } = useContext(SearchContext);
 
   // Generate mock data specific to this hashtag
-  const { data } = useQuery({ queryKey: queryKeys.home.feed({ q: decodedHashtag }), queryFn: () => getHomeFeed({ q: decodedHashtag }), staleTime: 60_000 });
+  const { data, isPending } = useQuery({ queryKey: queryKeys.home.feed({ q: decodedHashtag }), queryFn: () => getHomeFeed({ q: decodedHashtag }), staleTime: 60_000 });
   const rawFeed = data?.data || [];
   const rawNewReleases = useMemo(() => [...rawFeed].sort((a,b) => new Date(b.publishedAt || 0).getTime() - new Date(a.publishedAt || 0).getTime()), [rawFeed]);
   const rawFeatured = useMemo(() => [...rawFeed].sort((a,b) => (b.viewCount || 0) - (a.viewCount || 0)), [rawFeed]);
@@ -203,7 +203,7 @@ export function HashtagPage() {
           </div>
 
           <PressCommercialAd key={decodedHashtag} placement="banner" />
-          <RichHomeShelf
+          <RichHomeShelf loading={isPending}
             onOpenAdsInfo={() => setAdsModalOpen(true)}
             testId="hashtag-shelf-new-releases"
             title={<span>New Releases in <span style={{ color: 'var(--brand)' }}>#{decodedHashtag}</span></span>}
@@ -213,7 +213,7 @@ export function HashtagPage() {
 
           <hr className="section-divider" />
 
-          <RichHomeShelf
+          <RichHomeShelf loading={isPending}
             onOpenAdsInfo={() => setAdsModalOpen(true)}
             testId="hashtag-shelf-featured"
             title={<span>Featured Contributions in <span style={{ color: 'var(--brand)' }}>#{decodedHashtag}</span></span>}
@@ -240,7 +240,7 @@ export function HashtagPage() {
                  
                  {papers.length > 0 && (
                    <div style={{ marginBottom: '2rem', paddingLeft: '20px' }}>
-                     <RichHomeShelf
+                     <RichHomeShelf loading={isPending}
             onOpenAdsInfo={() => setAdsModalOpen(true)}
                        testId={`hashtag-shelf-intersect-${cat}-papers`}
                        title={<span style={{ fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '8px' }}><FontAwesomeIcon icon={faFileAlt} style={{color: '#888'}}/> Research</span>}
@@ -252,7 +252,7 @@ export function HashtagPage() {
                  
                  {software.length > 0 && (
                    <div style={{ marginBottom: '2rem', paddingLeft: '20px' }}>
-                     <RichHomeShelf
+                     <RichHomeShelf loading={isPending}
             onOpenAdsInfo={() => setAdsModalOpen(true)}
                        testId={`hashtag-shelf-intersect-${cat}-software`}
                        title={<span style={{ fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '8px' }}><img src="/brand/software_icon.png" alt="Software and Code" style={{ width: '18px', height: '18px', objectFit: 'contain' }}/> Software and Code</span>}
@@ -264,7 +264,7 @@ export function HashtagPage() {
 
                  {artifacts3D.length > 0 && (
                    <div style={{ marginBottom: '2rem', paddingLeft: '20px' }}>
-                     <RichHomeShelf
+                     <RichHomeShelf loading={isPending}
             onOpenAdsInfo={() => setAdsModalOpen(true)}
                        testId={`hashtag-shelf-intersect-${cat}-3d`}
                        title={<span style={{ fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '8px' }}><img src="/brand/3d artifcat.png.png" alt="3D Artifacts" style={{ width: '18px', height: '18px', objectFit: 'contain' }}/> 3D Artifacts</span>}
@@ -276,7 +276,7 @@ export function HashtagPage() {
 
                  {scienteens.length > 0 && (
                    <div style={{ padding: '0 20px', marginBottom: '20px' }}>
-                     <RichHomeShelf 
+                     <RichHomeShelf loading={isPending} 
                        testId={`hashtag-shelf-intersect-${cat}-scienteens`}
                        title={<span style={{ fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '8px' }}><img src="/brand/imagifact.png" alt="Scienteen Library of Science" style={{ width: '18px', height: '18px', objectFit: 'contain' }}/> Scienteen Library of Science</span>}
                        items={scienteens}
@@ -307,7 +307,7 @@ export function HashtagPage() {
                  
                  {papers.length > 0 && (
                    <div style={{ marginBottom: '2rem', paddingLeft: '20px' }}>
-                     <RichHomeShelf
+                     <RichHomeShelf loading={isPending}
             onOpenAdsInfo={() => setAdsModalOpen(true)}
                        testId={`hashtag-shelf-explore-${cat}-papers`}
                        title={<span style={{ fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '8px' }}><FontAwesomeIcon icon={faFileAlt} style={{color: '#888'}}/> Research</span>}
@@ -319,7 +319,7 @@ export function HashtagPage() {
                  
                  {software.length > 0 && (
                    <div style={{ marginBottom: '2rem', paddingLeft: '20px' }}>
-                     <RichHomeShelf
+                     <RichHomeShelf loading={isPending}
             onOpenAdsInfo={() => setAdsModalOpen(true)}
                        testId={`hashtag-shelf-explore-${cat}-software`}
                        title={<span style={{ fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '8px' }}><img src="/brand/software_icon.png" alt="Software and Code" style={{ width: '18px', height: '18px', objectFit: 'contain' }}/> Software and Code</span>}
@@ -331,7 +331,7 @@ export function HashtagPage() {
 
                  {artifacts3D.length > 0 && (
                    <div style={{ marginBottom: '2rem', paddingLeft: '20px' }}>
-                     <RichHomeShelf
+                     <RichHomeShelf loading={isPending}
             onOpenAdsInfo={() => setAdsModalOpen(true)}
                        testId={`hashtag-shelf-explore-${cat}-3d`}
                        title={<span style={{ fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '8px' }}><img src="/brand/3d artifcat.png.png" alt="3D Artifacts" style={{ width: '18px', height: '18px', objectFit: 'contain' }}/> 3D Artifacts</span>}
@@ -343,7 +343,7 @@ export function HashtagPage() {
 
                  {scienteens.length > 0 && (
                    <div style={{ padding: '0 20px', marginBottom: '20px' }}>
-                     <RichHomeShelf 
+                     <RichHomeShelf loading={isPending} 
                        testId={`hashtag-shelf-explore-${cat}-scienteens`}
                        title={<span style={{ fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '8px' }}><img src="/brand/imagifact.png" alt="Scienteen Library of Science" style={{ width: '18px', height: '18px', objectFit: 'contain' }}/> Scienteen Library of Science</span>}
                        items={scienteens}
@@ -355,6 +355,7 @@ export function HashtagPage() {
              );
           })}
 
+          <PressCommercialAd placement="footer" />
         </main>
       </div>
       {adsModalOpen && <AdsInfoModal onClose={() => setAdsModalOpen(false)} />}

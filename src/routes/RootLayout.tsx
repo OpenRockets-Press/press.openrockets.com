@@ -121,7 +121,7 @@ export function RootLayout() {
           <div id="translate-root">
             {!isTemplateRoute && publicAdRoute(pathname) && pathname !== "/" && !pathname.startsWith("/hashtag/") && <div className="home-shell"><PressCommercialAd key={pathname+"-banner"} placement="banner" /></div>}
             <Outlet />
-            {!isTemplateRoute && publicAdRoute(pathname) && <div className="home-shell"><PressCommercialAd key={pathname+"-footer"} placement="footer" /></div>}
+            {!isTemplateRoute && publicAdRoute(pathname) && pathname !== "/" && !pathname.startsWith("/hashtag/") && <div className="home-shell"><PressCommercialAd key={pathname+"-footer"} placement="footer" /></div>}
           </div>
           {!isTemplateRoute && <HomeFooter onOpenInfo={setInfoModal} />}
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, useRef, useContext, useSyncExternalStore 
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import type { HomeInfoModalKind } from "@/components/home/HomeInfoModal";
 import { getSessionUser, subscribeSession, fetchSessionUser, signInHref, signOut, fallbackAvatar } from "@/lib/authStore";
+import { accountGreeting, accountAvatarFallback } from "@/lib/accountPresentation";
 import { LanguagePicker } from "@/components/home/LanguagePicker";
 import { SearchContext, SidebarContext } from "@/routes/RootLayout";
 import { CATEGORY_HASHTAGS, NORMAL_HASHTAGS } from "@/lib/mockArticles";
@@ -337,11 +338,12 @@ export function HomeHeader({ onOpenInfo }: HomeHeaderProps) {
               <div className="profile-menu-container" ref={profileRef}>
                 <button 
                   type="button" 
-                  className="profile-avatar-btn" 
+                  className="profile-avatar-btn press-account-capsule" aria-expanded={profileOpen} aria-label={`${accountGreeting(session.displayName)} Account menu`} 
                   onClick={() => setProfileOpen(!profileOpen)}
                 >
+                  <span className="press-account-label notranslate">{accountGreeting(session.displayName)}</span>
                   <img 
-                    src={session.avatarUrl || fallbackAvatar}
+                    src={session.avatarUrl || accountAvatarFallback}
                     referrerPolicy="no-referrer"
                     onError={e => { if (!e.currentTarget.src.endsWith(fallbackAvatar)) e.currentTarget.src = fallbackAvatar; }} 
                     alt="Profile" 
@@ -395,8 +397,8 @@ export function HomeHeader({ onOpenInfo }: HomeHeaderProps) {
                 )}
               </div>
             ) : (
-              <a href={signInHref()} onClick={e => { e.currentTarget.href = signInHref(); }} className="nav-link nav-link-cta header-sign-in-link">
-                Sign In
+              <a href={signInHref()} onClick={e => { e.currentTarget.href = signInHref(); }} className="press-account-capsule press-account-signin" aria-label="Sign in to OpenRockets">
+                <span className="press-account-label">Sign in</span><img className="profile-avatar-img" src={accountAvatarFallback} alt="" referrerPolicy="no-referrer" onError={e=>{if(!e.currentTarget.src.endsWith(fallbackAvatar))e.currentTarget.src=fallbackAvatar;}} />
               </a>
             )}
           </div>

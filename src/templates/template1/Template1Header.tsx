@@ -1,3 +1,6 @@
+import { useSyncExternalStore } from "react";
+import { accountGreeting, accountAvatarFallback } from "@/lib/accountPresentation";
+import { getSessionUser, subscribeSession, signInHref, fallbackAvatar } from "@/lib/authStore";
 import { Link } from "@tanstack/react-router";
 import type { HomeInfoModalKind } from "@/components/home/HomeInfoModal";
 import { LanguagePicker } from "@/components/home/LanguagePicker";
@@ -7,6 +10,7 @@ interface Template1HeaderProps {
 }
 
 export function Template1Header({ onOpenInfo }: Template1HeaderProps) {
+  const session=useSyncExternalStore(subscribeSession,getSessionUser,getSessionUser);
   return (
     <header className="home-header" data-testid="home-header">
       <div className="home-shell">
@@ -34,6 +38,10 @@ export function Template1Header({ onOpenInfo }: Template1HeaderProps) {
 
           <nav className="template-language-slot" aria-label="Primary" style={{ alignItems: 'center', marginLeft: 'auto' }}>
             <LanguagePicker />
+            <a className="press-account-capsule" href={session?"/profile":signInHref()} onClick={e=>{if(!session)e.currentTarget.href=signInHref();}}>
+              <span className="press-account-label notranslate">{session?accountGreeting(session.displayName):"Sign in"}</span>
+              <img className="profile-avatar-img" src={session?.avatarUrl||accountAvatarFallback} alt="" referrerPolicy="no-referrer" onError={e=>{if(!e.currentTarget.src.endsWith(fallbackAvatar))e.currentTarget.src=fallbackAvatar;}} />
+            </a>
           </nav>
 
         </div>

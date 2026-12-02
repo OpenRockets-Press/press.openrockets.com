@@ -26,7 +26,7 @@ jobs:
         run: bun install
 
       - name: Verify Press Accounts and advertisement regressions
-        run: bunx vitest run server/auth/accounts.test.ts src/lib/openRocketsPromos.test.ts src/lib/pressCommercialAds.test.ts
+        run: bunx vitest run server/auth/accounts.test.ts src/lib/openRocketsPromos.test.ts src/lib/pressCommercialAds.test.ts src/components/home/RichHomeShelf.test.tsx
 
       - name: Check backend bundle
         run: bun build server/index.ts --target=bun --packages=external --outfile /tmp/press-backend.js

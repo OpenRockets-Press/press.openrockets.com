@@ -6059,3 +6059,14 @@ button.ad-attribution-why:hover {
 .home-banner-toggle:focus-visible { outline:2px solid white; outline-offset:3px; }
 @media(max-width:768px){ .home-banner-toggle { transform:none; width:32px; height:32px; } }
 @media print { .press-commercial-placement { display:none!important; } }
+
+/* Shared account capsule, before and after sign-in. */
+.home-header .press-account-capsule { box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center; gap:9px; min-height:42px; padding:4px 5px 4px 14px; border:1px solid rgba(17,24,39,.14); border-radius:999px; background:#fff; color:#17212b; text-decoration:none!important; font:600 14px/1.1 "Segoe UI",Arial,sans-serif; white-space:nowrap; box-shadow:none; flex:0 0 auto; cursor:pointer; }
+.home-header .press-account-capsule:hover,.home-header .press-account-capsule:focus-visible { background:#f4f6f8; color:#111; border-color:#c3c9cf; }
+.home-header .press-account-capsule:focus-visible { outline:3px solid #5aa8ff; outline-offset:2px; }
+.home-header .press-account-capsule .profile-avatar-img { display:block; width:34px; height:34px; flex:0 0 34px; border-radius:50%; object-fit:cover; background:#111; }
+.press-account-label { max-width:125px; overflow:hidden; text-overflow:ellipsis; }
+.template-language-slot { gap:8px; }
+.press-shelf-more { display:flex; justify-content:center; margin:16px 0; }
+.press-shelf-more .see-more-artifacts-btn { position:static; transform:none; cursor:pointer; pointer-events:auto; }
+@media(max-width:600px){ .home-header .press-account-capsule { gap:5px; min-height:34px; padding:3px 4px 3px 8px; font-size:11px; } .home-header .press-account-capsule .profile-avatar-img { width:26px; height:26px; flex-basis:26px; } .press-account-label { max-width:76px; } }

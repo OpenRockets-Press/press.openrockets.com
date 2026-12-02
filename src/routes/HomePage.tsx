@@ -38,7 +38,7 @@ export function HomePage() {
 
   const combinedSearch = [debouncedSearch, ...selectedHashtags].filter(Boolean).join(' ');
 
-  const { data } = useQuery({
+  const { data, isPending } = useQuery({
     queryKey: queryKeys.home.feed({ q: combinedSearch, type: activeType as any }),
     queryFn: () => getHomeFeed({ q: combinedSearch, type: activeType as any }),
     staleTime: 60_000,
@@ -200,7 +200,7 @@ export function HomePage() {
             )}
           </div>
 
-          <RichHomeShelf
+          <RichHomeShelf loading={isPending}
             onOpenAdsInfo={() => setAdsModalOpen(true)}
             testId="home-shelf-new-releases"
             title="New Releases"
@@ -209,7 +209,7 @@ export function HomePage() {
 
           <hr className="section-divider" />
 
-          <RichHomeShelf
+          <RichHomeShelf loading={isPending}
             onOpenAdsInfo={() => setAdsModalOpen(true)}
             testId="home-shelf-featured"
             title="Featured Contributions"
@@ -219,7 +219,7 @@ export function HomePage() {
           {popularHashtags.map((cat) => (
             <div key={cat}>
               <hr className="section-divider" />
-              <RichHomeShelf
+              <RichHomeShelf loading={isPending}
             onOpenAdsInfo={() => setAdsModalOpen(true)}
                 testId={`home-shelf-${cat}`}
                 title={<span className="notranslate">{cat}</span>}
@@ -229,6 +229,7 @@ export function HomePage() {
             </div>
           ))}
 
+          <PressCommercialAd placement="footer" />
         </main>
       </div>
       {adsModalOpen && <AdsInfoModal onClose={() => setAdsModalOpen(false)} />}

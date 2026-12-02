@@ -13,11 +13,15 @@ export function advertisingAllowed(consent:unknown,gpc:boolean){
  const c=consent as {userAccepted?:boolean;acceptedLevels?:{targeting?:boolean}};
  return c.userAccepted===true&&c.acceptedLevels?.targeting===true;
 }
+export function nativeFrameUrl(token:string){
+ if(!/^[a-zA-Z0-9-]{1,80}$/.test(token))throw new Error('Invalid ad frame');
+ return '/ad-frames/native?token='+encodeURIComponent(token);
+}
 export function frameDocument(unit:AdUnit,token:string){
  if(!/^[a-f0-9]{32}$/.test(unit.key)||!(/^[a-zA-Z0-9-]+$/.test(token)))throw new Error('Invalid ad frame');
  const url='https://bauval.org/'+(unit.native?'21':'22')+'/'+unit.key;
  const config=unit.native?'<div id="container-'+unit.key+'"></div>':'<script>var atOptions='+JSON.stringify({key:unit.key,format:'iframe',height:unit.height,width:unit.width,params:{}})+';<\/script>';
  const monitor='<script>(()=>{const token='+JSON.stringify(token)+
- ';let last=0;function check(){const filled=Array.from(document.querySelectorAll("iframe,img,a[href]")).some(e=>{const r=e.getBoundingClientRect();return r.width>20&&r.height>20});if(!filled)return;const height=Math.min(1800,Math.max(1,Math.ceil(document.body.scrollHeight)));if(height===last)return;last=height;parent.postMessage({source:"press-commercial-ad",token,height},"*")}const observer=new MutationObserver(check);observer.observe(document.body,{childList:true,subtree:true,attributes:true});window.addEventListener("load",check);setInterval(check,700);check();})();<\/script>';
+ ';function check(){const root=document.querySelector("div[id^=container-]")||document.body;const filled=Array.from(root.querySelectorAll("iframe,img,a[href]")).some(e=>{const r=e.getBoundingClientRect();return r.width>20&&r.height>20});if(!filled)return;const height=Math.min(1800,Math.max(1,Math.ceil(root.getBoundingClientRect().height),root.scrollHeight));parent.postMessage({source:"press-commercial-ad",token,height},"*")}const observer=new MutationObserver(check);observer.observe(document.body,{childList:true,subtree:true,attributes:true});window.addEventListener("load",check);setInterval(check,700);check();})();<\/script>';
  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;padding:0;background:transparent}body{width:100%;overflow-x:hidden}iframe{border:0;display:block;margin:auto}</style></head><body>'+config+'<script data-cfasync="false" '+(unit.native?'async ':'')+'src="'+url+'"><\/script>'+monitor+'</body></html>';
 }
