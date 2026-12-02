@@ -1,5 +1,6 @@
 import { Template1Header } from "./Template1Header";
 import { Template1Footer } from "./Template1Footer";
+import { PressCommercialAd } from "@/components/home/PressCommercialAd";
 import type { HomeInfoModalKind } from "@/components/home/HomeInfoModal";
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentUser } from "@/lib/api";
@@ -384,6 +385,7 @@ export function Template1Page({ data }: { data?: any }) {
       <main id="printable-area" style={{ flex: 1, padding: '2rem 1rem' }}>
         <div style={{ maxWidth: '1200px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
           
+          {data?.status === "published" && <PressCommercialAd key={data?.pubId+"-banner"} placement="banner" />}
           {/* Metadata Section */}
           <div style={{ textAlign: 'left', display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {mainTags.length > 0 && (
@@ -800,6 +802,7 @@ export function Template1Page({ data }: { data?: any }) {
       </main>
       )}
 
+      {data?.status === "published" && <div className="home-shell"><PressCommercialAd key={data?.pubId+"-footer"} placement="footer" /></div>}
       {/* Footer - NOT translatable */}
       <div translate="no" className="notranslate no-print">
         <Template1Footer onOpenInfo={setInfoModalOpen} />

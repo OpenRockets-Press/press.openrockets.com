@@ -1,6 +1,8 @@
 import { useEffect, useState, createContext } from "react";
 import { Outlet, useRouterState, useLocation } from "@tanstack/react-router";
 import { HomeFooter } from "@/components/home/HomeFooter";
+import { PressCommercialAd } from "@/components/home/PressCommercialAd";
+import { publicAdRoute } from "@/lib/pressCommercialAds";
 import { HomeHeader } from "@/components/home/HomeHeader";
 import { HomeInfoModalContent, type HomeInfoModalKind } from "@/components/home/HomeInfoModal";
 
@@ -117,7 +119,9 @@ export function RootLayout() {
         <SearchContext.Provider value={{ search, setSearch, selectedCategory, setSelectedCategory, selectedHashtags, setSelectedHashtags }}>
           {!isTemplateRoute && <HomeHeader onOpenInfo={setInfoModal} />}
           <div id="translate-root">
+            {!isTemplateRoute && publicAdRoute(pathname) && pathname !== "/" && !pathname.startsWith("/hashtag/") && <div className="home-shell"><PressCommercialAd key={pathname+"-banner"} placement="banner" /></div>}
             <Outlet />
+            {!isTemplateRoute && publicAdRoute(pathname) && <div className="home-shell"><PressCommercialAd key={pathname+"-footer"} placement="footer" /></div>}
           </div>
           {!isTemplateRoute && <HomeFooter onOpenInfo={setInfoModal} />}
 

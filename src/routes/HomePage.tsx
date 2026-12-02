@@ -6,6 +6,7 @@ import { MagazineArticles } from "@/components/home/MagazineArticles";
 import { RichHomeShelf } from "@/components/home/RichHomeShelf";
 import { AdsInfoModal } from "@/components/ui/AdsInfoModal";
 import { OpenRocketsPromo } from "@/components/home/OpenRocketsPromo";
+import { PressCommercialAd } from "@/components/home/PressCommercialAd";
 import { getHomeFeed } from "@/lib/api";
 import { queryKeys } from "@/lib/queryKeys";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
@@ -160,6 +161,7 @@ export function HomePage() {
 
         <main className="amazon-main-content">
           <HomeBanner />
+          <PressCommercialAd placement="banner" />
 
           <div className="hashtag-header-container" id="search-results-section">
             <Link to="/" className="hashtag-header-link">

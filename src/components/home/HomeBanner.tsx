@@ -114,7 +114,9 @@ export function HomeBanner() {
             aria-label={isPlaying ? "Pause banner carousel" : "Play banner carousel"}
             onClick={() => setIsPlaying((value) => !value)}
           >
-            {isPlaying ? "Pause" : "Play"}
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              {isPlaying ? <><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></> : <path d="M7 4.5v15l13-7.5z"/>}
+            </svg>
           </button>
         </div>
       </div>

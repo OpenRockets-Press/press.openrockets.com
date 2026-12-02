@@ -6049,3 +6049,13 @@ button.ad-attribution-why:hover {
   .press-promo-sidebar { display:none; }
   .press-promo-mobile { display:block; grid-column:1/-1; width:70%; max-width:360px; justify-self:center; margin:12px auto; }
 }
+
+/* Commercial banners stay in the main reading area, not the narrow sidebar. */
+.press-commercial-placement { width:100%; min-width:0; max-width:100%; box-sizing:border-box; margin:0 auto; text-align:center; }
+.press-commercial-footer:has(.press-commercial-frame) { max-width:1200px; margin:24px auto; }
+.press-commercial-frame { min-width:0; width:100%; max-width:100%; overflow:hidden; }
+.press-commercial-label { color:#536171; font:12px/1.4 system-ui,sans-serif; margin:0 0 6px; }
+.home-banner-toggle { display:grid; place-items:center; padding:0; width:36px; height:36px; cursor:pointer; }
+.home-banner-toggle:focus-visible { outline:2px solid white; outline-offset:3px; }
+@media(max-width:768px){ .home-banner-toggle { transform:none; width:32px; height:32px; } }
+@media print { .press-commercial-placement { display:none!important; } }

@@ -5,6 +5,7 @@ import { useState, useContext, useMemo, useRef, useEffect } from "react";
 import { useParams, Link } from "@tanstack/react-router";
 import { AdsInfoModal } from "@/components/ui/AdsInfoModal";
 import { OpenRocketsPromo } from "@/components/home/OpenRocketsPromo";
+import { PressCommercialAd } from "@/components/home/PressCommercialAd";
 import { MagazineArticles } from "@/components/home/MagazineArticles";
 import { RichHomeShelf } from "@/components/home/RichHomeShelf";
 import { SearchContext } from "@/routes/RootLayout";
@@ -201,6 +202,7 @@ export function HashtagPage() {
             )}
           </div>
 
+          <PressCommercialAd key={decodedHashtag} placement="banner" />
           <RichHomeShelf
             onOpenAdsInfo={() => setAdsModalOpen(true)}
             testId="hashtag-shelf-new-releases"
