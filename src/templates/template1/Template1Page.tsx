@@ -3,7 +3,7 @@ import { Template1Footer } from "./Template1Footer";
 import type { HomeInfoModalKind } from "@/components/home/HomeInfoModal";
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentUser } from "@/lib/api";
-import { getSessionUser } from "@/lib/authStore";
+import { getSessionUser, fallbackAvatar } from "@/lib/authStore";
 import { queryKeys } from "@/lib/queryKeys";
 import { Spinner } from "@/components/ui/Spinner";
 import React, { useState, useEffect, Suspense, lazy } from "react";
@@ -59,10 +59,8 @@ export function Template1Page({ data }: { data?: any }) {
 
   const getAvatarUrl = () => {
     if (data?.authorAvatar) return data.authorAvatar;
-    if ((user as any)?.avatarUrl) return (user as any).avatarUrl;
-    if ((user as any)?.photoURL) return (user as any).photoURL;
-    const seed = [user?.displayName || data?.authorName, user?.email].filter(Boolean).join(' ') || 'Author';
-    return `https://api.dicebear.com/10.x/stripes/svg?seed=${encodeURIComponent(seed)}`;
+    if ((!data || (data.authorId != null && String(data.authorId) === user?.userId)) && user?.avatarUrl) return user.avatarUrl;
+    return fallbackAvatar;
   };
 
   const authorName = data?.authorName || user?.displayName || user?.email || "Unknown Author";

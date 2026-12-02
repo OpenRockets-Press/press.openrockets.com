@@ -1,7 +1,7 @@
 import { PublishLayout } from "@/components/publish/PublishLayout";
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentUser } from "@/lib/api";
-import { getSessionUser } from "@/lib/authStore";
+import { getSessionUser, signOut, fallbackAvatar } from "@/lib/authStore";
 import { queryKeys } from "@/lib/queryKeys";
 import { useState } from "react";
 import { AdsInfoModal } from "@/components/ui/AdsInfoModal";
@@ -17,11 +17,7 @@ export function ProfilePage() {
     initialData: () => getSessionUser() ?? undefined,
   });
 
-  const getAvatarUrl = () => {
-    if ((user as any)?.avatarUrl) return (user as any).avatarUrl;
-    const seed = [user?.displayName, user?.email].filter(Boolean).join(' ') || 'User';
-    return `https://api.dicebear.com/10.x/stripes/svg?seed=${encodeURIComponent(seed)}`;
-  };
+  const getAvatarUrl = () => user?.avatarUrl || fallbackAvatar;
 
   const displayName = user?.displayName || "OpenRockets User";
   const displayEmail = user?.email || "user@openrockets.com";
@@ -38,9 +34,7 @@ export function ProfilePage() {
   const displayBirthday = formatBirthday(user?.dateOfBirth);
 
   const handleSignOut = () => {
-    window.localStorage.removeItem("orp.session.token");
-    window.localStorage.removeItem("orp.session.v1");
-    window.location.href = "/";
+    void signOut().then(() => window.location.assign("/")).catch(() => alert("Sign-out could not be completed. Please retry."));
   };
 
   return (
@@ -67,7 +61,7 @@ export function ProfilePage() {
           <div className="sidebar-header" style={{ margin: 0, borderRadius: 0, borderBottom: "1px solid #000" }}>
             <div className="sidebar-header-left">
               <img 
-                src={getAvatarUrl()} 
+                src={getAvatarUrl()} referrerPolicy="no-referrer" onError={e => { if (!e.currentTarget.src.endsWith(fallbackAvatar)) e.currentTarget.src = fallbackAvatar; }} 
                 alt="Profile Icon" 
                 className="sidebar-book-icon"
                 style={{ borderRadius: "50%" }}
@@ -108,7 +102,7 @@ export function ProfilePage() {
             }}>
               {/* Avatar overlapping banner */}
               <img 
-                src={getAvatarUrl()} 
+                src={getAvatarUrl()} referrerPolicy="no-referrer" onError={e => { if (!e.currentTarget.src.endsWith(fallbackAvatar)) e.currentTarget.src = fallbackAvatar; }} 
                 alt="Profile" 
                 style={{
                   width: "120px",

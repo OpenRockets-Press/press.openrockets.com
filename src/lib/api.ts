@@ -16,7 +16,7 @@ import type {
   UserListItem,
 } from "@shared/types";
 import { REQUIRES_GUARDIAN } from "@/lib/consent";
-import { clearSessionUser, getSessionUser, setSessionUser } from "@/lib/authStore";
+import { clearSessionUser, getSessionUser, setSessionUser, fetchSessionUser, signOut } from "@/lib/authStore";
 import type { SessionUser } from "@/lib/authStore";
 import {
   account,
@@ -104,15 +104,11 @@ async function callApi<T>(
     headers["Content-Type"] = "application/json";
   }
 
-  if (!opts?.skipAuth) {
-    const token = window.localStorage.getItem("orp.session.token");
-    if (token) headers["Authorization"] = `Bearer ${token}`;
-  }
-
   const baseUrl = getApiBaseUrl();
   const res = await fetch(`${baseUrl}/api/${path}`, {
     method,
     headers,
+    credentials: opts?.skipAuth ? 'omit' : 'same-origin',
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
 
@@ -415,20 +411,11 @@ export async function login(email: string, password: string): Promise<{ ok: true
 }
 
 export async function logout(): Promise<void> {
-  window.localStorage.removeItem("orp.session.token");
-  clearSessionUser();
+  await signOut();
 }
 
 export async function getCurrentUser(forceRefresh = false) {
-  if (!forceRefresh) {
-    const local = getSessionUser();
-    if (local) return local;
-  }
-
-  const remote = await hydrateCurrentUserFromRemote(forceRefresh);
-  if (remote) return remote;
-
-  return getSessionUser();
+  return fetchSessionUser(forceRefresh);
 }
 
 export async function getContributorPublications(limit = 20): Promise<Publication[]> {

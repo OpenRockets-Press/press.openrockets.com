@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState, useContext, useMemo, useRef, useEffect } from "react";
 import { useParams, Link } from "@tanstack/react-router";
 import { AdsInfoModal } from "@/components/ui/AdsInfoModal";
+import { OpenRocketsPromo } from "@/components/home/OpenRocketsPromo";
 import { MagazineArticles } from "@/components/home/MagazineArticles";
 import { RichHomeShelf } from "@/components/home/RichHomeShelf";
 import { SearchContext } from "@/routes/RootLayout";
@@ -12,72 +13,6 @@ import { generateMockArticles, CATEGORY_HASHTAGS, ArtifactType } from "@/lib/moc
 import clsx from "clsx";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faStar, faDesktop, faFlask, faDna, faUsers, faPalette, faMicrochip, faChevronRight, faChevronDown, faTimes, faFileAlt, faCode, faCube, faImage } from "@fortawesome/free-solid-svg-icons";
-
-function AdSlot({ id, onOpenAdsInfo }: { id: string; onOpenAdsInfo: () => void }) {
-  return (
-    <div key={id} className="ad-shimmer-slot">
-      <div className="ad-attribution">
-        <a href="https://ads.openrockets.com" target="_blank" rel="noopener noreferrer" className="ad-attribution-logo-link">
-          <img src="https://ads.openrockets.com/assets/images/logo-45px.png" alt="OpenRockets Ads" className="ad-attribution-logo" />
-        </a>
-        <div className="ad-attribution-text-group">
-          <a href="https://ads.openrockets.com" target="_blank" rel="noopener noreferrer" className="ad-attribution-text">OpenRockets Ads</a>
-          <button 
-            type="button" 
-            className="ad-attribution-why" 
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onOpenAdsInfo();
-            }}
-          >
-            Why?
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function DynamicAdLoader({ onOpenAdsInfo }: { onOpenAdsInfo: () => void }) {
-  const [adCount, setAdCount] = useState(0);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const mainEl = document.querySelector('.amazon-main-content');
-    if (!mainEl || !containerRef.current) return;
-    
-    const observer = new ResizeObserver((entries) => {
-      const mainHeight = entries[0].contentRect.height;
-      const containerTop = containerRef.current!.getBoundingClientRect().top;
-      const mainTop = mainEl.getBoundingClientRect().top;
-      const relativeTop = containerTop - mainTop;
-      
-      const availableHeight = mainHeight - relativeTop;
-      
-      // The ad slot height is equal to its width (aspect-ratio: 1/1)
-      const slotHeight = containerRef.current!.offsetWidth || 280;
-      const gap = 16;
-      
-      if (availableHeight > 0) {
-        // Mathematically determine exact number of slots that fit
-        const count = Math.floor(availableHeight / (slotHeight + gap));
-        setAdCount(Math.max(1, count));
-      }
-    });
-    
-    observer.observe(mainEl);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div ref={containerRef} style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginTop: '16px' }}>
-      {Array.from({ length: adCount }).map((_, i) => (
-        <AdSlot key={`dyn-ad-${i}`} id={`dyn-ad-${i}`} onOpenAdsInfo={onOpenAdsInfo} />
-      ))}
-    </div>
-  );
-}
 
 const ICON_MAP: Record<string, any> = {
   star: faStar,
@@ -219,11 +154,9 @@ export function HashtagPage() {
           </div>
           
           <div className="ad-shimmers-container">
-            {Array.from({ length: 1 }).map((_, i) => (
-              <AdSlot key={`top-${i}`} id={`top-${i}`} onOpenAdsInfo={() => setAdsModalOpen(true)} />
-            ))}
+            <OpenRocketsPromo index={0} onOpenAdsInfo={() => setAdsModalOpen(true)} />
             <MagazineArticles />
-            <DynamicAdLoader onOpenAdsInfo={() => setAdsModalOpen(true)} />
+            {[1,2,3].map(index => <OpenRocketsPromo key={index} index={index} onOpenAdsInfo={() => setAdsModalOpen(true)} />)}
           </div>
         </aside>
 
@@ -269,6 +202,7 @@ export function HashtagPage() {
           </div>
 
           <RichHomeShelf
+            onOpenAdsInfo={() => setAdsModalOpen(true)}
             testId="hashtag-shelf-new-releases"
             title={<span>New Releases in <span style={{ color: 'var(--brand)' }}>#{decodedHashtag}</span></span>}
             items={newReleases}
@@ -278,6 +212,7 @@ export function HashtagPage() {
           <hr className="section-divider" />
 
           <RichHomeShelf
+            onOpenAdsInfo={() => setAdsModalOpen(true)}
             testId="hashtag-shelf-featured"
             title={<span>Featured Contributions in <span style={{ color: 'var(--brand)' }}>#{decodedHashtag}</span></span>}
             items={featured}
@@ -304,6 +239,7 @@ export function HashtagPage() {
                  {papers.length > 0 && (
                    <div style={{ marginBottom: '2rem', paddingLeft: '20px' }}>
                      <RichHomeShelf
+            onOpenAdsInfo={() => setAdsModalOpen(true)}
                        testId={`hashtag-shelf-intersect-${cat}-papers`}
                        title={<span style={{ fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '8px' }}><FontAwesomeIcon icon={faFileAlt} style={{color: '#888'}}/> Research</span>}
                        items={papers}
@@ -315,6 +251,7 @@ export function HashtagPage() {
                  {software.length > 0 && (
                    <div style={{ marginBottom: '2rem', paddingLeft: '20px' }}>
                      <RichHomeShelf
+            onOpenAdsInfo={() => setAdsModalOpen(true)}
                        testId={`hashtag-shelf-intersect-${cat}-software`}
                        title={<span style={{ fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '8px' }}><img src="/brand/software_icon.png" alt="Software and Code" style={{ width: '18px', height: '18px', objectFit: 'contain' }}/> Software and Code</span>}
                        items={software}
@@ -326,6 +263,7 @@ export function HashtagPage() {
                  {artifacts3D.length > 0 && (
                    <div style={{ marginBottom: '2rem', paddingLeft: '20px' }}>
                      <RichHomeShelf
+            onOpenAdsInfo={() => setAdsModalOpen(true)}
                        testId={`hashtag-shelf-intersect-${cat}-3d`}
                        title={<span style={{ fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '8px' }}><img src="/brand/3d artifcat.png.png" alt="3D Artifacts" style={{ width: '18px', height: '18px', objectFit: 'contain' }}/> 3D Artifacts</span>}
                        items={artifacts3D}
@@ -368,6 +306,7 @@ export function HashtagPage() {
                  {papers.length > 0 && (
                    <div style={{ marginBottom: '2rem', paddingLeft: '20px' }}>
                      <RichHomeShelf
+            onOpenAdsInfo={() => setAdsModalOpen(true)}
                        testId={`hashtag-shelf-explore-${cat}-papers`}
                        title={<span style={{ fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '8px' }}><FontAwesomeIcon icon={faFileAlt} style={{color: '#888'}}/> Research</span>}
                        items={papers}
@@ -379,6 +318,7 @@ export function HashtagPage() {
                  {software.length > 0 && (
                    <div style={{ marginBottom: '2rem', paddingLeft: '20px' }}>
                      <RichHomeShelf
+            onOpenAdsInfo={() => setAdsModalOpen(true)}
                        testId={`hashtag-shelf-explore-${cat}-software`}
                        title={<span style={{ fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '8px' }}><img src="/brand/software_icon.png" alt="Software and Code" style={{ width: '18px', height: '18px', objectFit: 'contain' }}/> Software and Code</span>}
                        items={software}
@@ -390,6 +330,7 @@ export function HashtagPage() {
                  {artifacts3D.length > 0 && (
                    <div style={{ marginBottom: '2rem', paddingLeft: '20px' }}>
                      <RichHomeShelf
+            onOpenAdsInfo={() => setAdsModalOpen(true)}
                        testId={`hashtag-shelf-explore-${cat}-3d`}
                        title={<span style={{ fontSize: '1.1rem', display: 'flex', alignItems: 'center', gap: '8px' }}><img src="/brand/3d artifcat.png.png" alt="3D Artifacts" style={{ width: '18px', height: '18px', objectFit: 'contain' }}/> 3D Artifacts</span>}
                        items={artifacts3D}

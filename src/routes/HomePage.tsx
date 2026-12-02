@@ -5,6 +5,7 @@ import { HomeBanner } from "@/components/home/HomeBanner";
 import { MagazineArticles } from "@/components/home/MagazineArticles";
 import { RichHomeShelf } from "@/components/home/RichHomeShelf";
 import { AdsInfoModal } from "@/components/ui/AdsInfoModal";
+import { OpenRocketsPromo } from "@/components/home/OpenRocketsPromo";
 import { getHomeFeed } from "@/lib/api";
 import { queryKeys } from "@/lib/queryKeys";
 import { useDebouncedValue } from "@/lib/useDebouncedValue";
@@ -15,32 +16,6 @@ import clsx from "clsx";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faStar, faDesktop, faFlask, faDna, faUsers, faPalette, faMicrochip, faChevronRight, faChevronDown, faTimes } from "@fortawesome/free-solid-svg-icons";
 
-function AdSlot({ id, onOpenAdsInfo }: { id: string; onOpenAdsInfo: () => void }) {
-  return (
-    <div key={id} className="ad-shimmer-slot mobile-hide">
-      <div className="ad-attribution">
-        <a href="https://ads.openrockets.com" target="_blank" rel="noopener noreferrer" className="ad-attribution-logo-link">
-          <img src="https://ads.openrockets.com/assets/images/logo-45px.png" alt="OpenRockets Ads" className="ad-attribution-logo" />
-        </a>
-        <div className="ad-attribution-text-group">
-          <a href="https://ads.openrockets.com" target="_blank" rel="noopener noreferrer" className="ad-attribution-text">OpenRockets Ads</a>
-          <button 
-            type="button" 
-            className="ad-attribution-why" 
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onOpenAdsInfo();
-            }}
-          >
-            Why?
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 const ICON_MAP: Record<string, any> = {
   star: faStar,
   desktop: faDesktop,
@@ -50,46 +25,6 @@ const ICON_MAP: Record<string, any> = {
   palette: faPalette,
   microchip: faMicrochip
 };
-
-function DynamicAdLoader({ onOpenAdsInfo }: { onOpenAdsInfo: () => void }) {
-  const [adCount, setAdCount] = useState(0);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const mainEl = document.querySelector('.amazon-main-content');
-    if (!mainEl || !containerRef.current) return;
-    
-    const observer = new ResizeObserver((entries) => {
-      const mainHeight = entries[0].contentRect.height;
-      const containerTop = containerRef.current!.getBoundingClientRect().top;
-      const mainTop = mainEl.getBoundingClientRect().top;
-      const relativeTop = containerTop - mainTop;
-      
-      const availableHeight = mainHeight - relativeTop;
-      
-      // The ad slot height is equal to its width (aspect-ratio: 1/1)
-      const slotHeight = containerRef.current!.offsetWidth || 280;
-      const gap = 16;
-      
-      if (availableHeight > 0) {
-        // Mathematically determine exact number of slots that fit
-        const count = Math.floor(availableHeight / (slotHeight + gap));
-        setAdCount(Math.max(1, count));
-      }
-    });
-    
-    observer.observe(mainEl);
-    return () => observer.disconnect();
-  }, []);
-
-  return (
-    <div ref={containerRef} className="mobile-hide" style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginTop: '16px' }}>
-      {Array.from({ length: adCount }).map((_, i) => (
-        <AdSlot key={`dyn-ad-${i}`} id={`dyn-ad-${i}`} onOpenAdsInfo={onOpenAdsInfo} />
-      ))}
-    </div>
-  );
-}
 
 export function HomePage() {
   const navigate = useNavigate();
@@ -217,11 +152,9 @@ export function HomePage() {
           </div>
           
           <div className="ad-shimmers-container">
-            {Array.from({ length: 1 }).map((_, i) => (
-              <AdSlot key={`top-${i}`} id={`top-${i}`} onOpenAdsInfo={() => setAdsModalOpen(true)} />
-            ))}
+            <OpenRocketsPromo index={0} onOpenAdsInfo={() => setAdsModalOpen(true)} />
             <MagazineArticles />
-            <DynamicAdLoader onOpenAdsInfo={() => setAdsModalOpen(true)} />
+            {[1,2,3].map(index => <OpenRocketsPromo key={index} index={index} onOpenAdsInfo={() => setAdsModalOpen(true)} />)}
           </div>
         </aside>
 
@@ -266,6 +199,7 @@ export function HomePage() {
           </div>
 
           <RichHomeShelf
+            onOpenAdsInfo={() => setAdsModalOpen(true)}
             testId="home-shelf-new-releases"
             title="New Releases"
             items={newReleases}
@@ -274,6 +208,7 @@ export function HomePage() {
           <hr className="section-divider" />
 
           <RichHomeShelf
+            onOpenAdsInfo={() => setAdsModalOpen(true)}
             testId="home-shelf-featured"
             title="Featured Contributions"
             items={featured}
@@ -283,6 +218,7 @@ export function HomePage() {
             <div key={cat}>
               <hr className="section-divider" />
               <RichHomeShelf
+            onOpenAdsInfo={() => setAdsModalOpen(true)}
                 testId={`home-shelf-${cat}`}
                 title={<span className="notranslate">{cat}</span>}
                 items={getCategoryItems(cat)}

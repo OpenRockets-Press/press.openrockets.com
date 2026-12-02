@@ -6,7 +6,7 @@ import {
   createRouter,
   redirect,
 } from "@tanstack/react-router";
-import { getSessionUser, fetchSessionUser } from "@/lib/authStore";
+import { getSessionUser, fetchSessionUser, signInHref, signOut } from "@/lib/authStore";
 import { queryClient } from "@/lib/queryClient";
 import { queryKeys } from "@/lib/queryKeys";
 import {
@@ -149,6 +149,7 @@ function withRouteSuspense(element: ReactNode): ReactNode {
 // ── Routes ───────────────────────────────────────────────────────────────────
 
 const rootRoute = createRootRoute({
+  beforeLoad: async () => { await fetchSessionUser(); },
   component: () => withRouteSuspense(<RootLayout />),
   notFoundComponent: () => withRouteSuspense(<NotFoundPage />),
 });
@@ -169,27 +170,24 @@ const booksRoute = createRoute({
 const registerRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/register",
-  loader: () => {
-    window.location.href = "https://accounts.openrockets.com/register?redirect_uri=" + encodeURIComponent(window.location.origin + "/api/auth/sso-callback?returnTo=/dashboard");
-  },
+  validateSearch: (search: Record<string, unknown>) => ({returnTo: typeof search.returnTo === 'string' ? search.returnTo : '/'}),
+  loader: ({ location }) => { window.location.replace(signInHref(new URLSearchParams(location.searchStr).get('returnTo') || '/', 'register')); },
   component: () => null,
 });
-
 const loginRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/login",
-  loader: () => {
-    window.location.href = "https://accounts.openrockets.com/login?redirect_uri=" + encodeURIComponent(window.location.origin + "/api/auth/sso-callback?returnTo=/dashboard") + "&app=OpenRockets+Press";
-  },
+  validateSearch: (search: Record<string, unknown>) => ({returnTo: typeof search.returnTo === 'string' ? search.returnTo : '/'}),
+  loader: ({ location }) => { window.location.replace(signInHref(new URLSearchParams(location.searchStr).get('returnTo') || '/')); },
   component: () => null,
 });
 
 const publishRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/publish",
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const session = await fetchSessionUser();
-    if (!session) throw redirect({ to: "/login" });
+    if (!session) throw redirect({ to: "/login", search: {returnTo:location.href} });
     if (session.accountStatus === "suspended") throw redirect({ to: "/" });
   },
   component: () => withRouteSuspense(<PublishPage />),
@@ -234,9 +232,9 @@ const termsOfServiceRoute = createRoute({
 const dashboardRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/dashboard",
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const session = await fetchSessionUser();
-    if (!session) throw redirect({ to: "/login" });
+    if (!session) throw redirect({ to: "/login", search: {returnTo:location.href} });
     if (session.accountStatus === "suspended") throw redirect({ to: "/suspended" });
     
     throw redirect({ to: "/publish" });
@@ -246,9 +244,9 @@ const dashboardRoute = createRoute({
 const submissionsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/submissions",
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const session = await fetchSessionUser();
-    if (!session) throw redirect({ to: "/login" });
+    if (!session) throw redirect({ to: "/login", search: {returnTo:location.href} });
     if (session.accountStatus === "pending_parental") throw redirect({ to: "/publish" });
     if (session.accountStatus === "suspended") throw redirect({ to: "/suspended" });
   },
@@ -268,9 +266,9 @@ const submissionsRoute = createRoute({
 const profileRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/profile",
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const session = await fetchSessionUser();
-    if (!session) throw redirect({ to: "/login" });
+    if (!session) throw redirect({ to: "/login", search: {returnTo:location.href} });
     if (session.accountStatus === "suspended") throw redirect({ to: "/suspended" });
   },
   loader: async () => {
@@ -289,9 +287,9 @@ const profileRoute = createRoute({
 const moderationRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/moderation",
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const session = await fetchSessionUser();
-    if (!session) throw redirect({ to: "/login" });
+    if (!session) throw redirect({ to: "/login", search: {returnTo:location.href} });
     if (session.role !== "moderator" && session.role !== "admin") {
       throw redirect({ to: "/dashboard", search: { token: undefined } });
     }
@@ -312,9 +310,9 @@ const moderationRoute = createRoute({
 const adminRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/admin",
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const session = await fetchSessionUser();
-    if (!session) throw redirect({ to: "/login" });
+    if (!session) throw redirect({ to: "/login", search: {returnTo:location.href} });
     if (session.role !== "admin") throw redirect({ to: "/dashboard", search: { token: undefined } });
   },
   loader: async () => {
@@ -333,9 +331,9 @@ const adminRoute = createRoute({
 const publicationDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/p/$pubId",
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const session = await fetchSessionUser();
-    if (!session) throw redirect({ to: "/login" });
+    if (!session) throw redirect({ to: "/login", search: {returnTo:location.href} });
   },
   component: () => withRouteSuspense(<PublicationDetailPage />),
 });
@@ -357,95 +355,19 @@ const Template1Page = lazy(() => import("@/templates/template1/Template1Page").t
 const template1Route = createRoute({
   getParentRoute: () => rootRoute,
   path: "/templates/1",
-  beforeLoad: async () => {
+  beforeLoad: async ({ location }) => {
     const session = await fetchSessionUser();
-    if (!session) throw redirect({ to: "/login" });
+    if (!session) throw redirect({ to: "/login", search: {returnTo:location.href} });
   },
   component: () => withRouteSuspense(<Template1Page />),
 });
 
 
-const FullScreenSpinner = () => (
-  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh', width: '100vw' }}>
-    <Spinner color="#1a73e8" />
-  </div>
-);
-
-const ssoCallbackRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/api/auth/sso-callback",
-  validateSearch: (search: Record<string, unknown>) => ({
-    token: search.token as string | undefined,
-    returnTo: search.returnTo as string | undefined,
-  }),
-  pendingComponent: FullScreenSpinner,
-  beforeLoad: async ({ search }) => {
-    const searchParams = search as { token?: string; returnTo?: string };
-    if (searchParams.token) {
-      try {
-        const payloadBase64 = searchParams.token.split('.')[1];
-        if (payloadBase64) {
-          const base64 = payloadBase64.replace(/-/g, '+').replace(/_/g, '/');
-          const pad = base64.length % 4;
-          const padded = pad ? base64 + '='.repeat(4 - pad) : base64;
-          const payload = JSON.parse(atob(padded));
-          
-          window.localStorage.setItem("orp.session.token", searchParams.token);
-          
-          let user: any = {
-            userId: String(payload.sub || payload.id || "mock-user-id"),
-            email: payload.email || "user@example.com",
-            displayName: payload.name || "Contributor",
-            role: "contributor",
-            accountStatus: "active",
-            consentTier: "general",
-            avatarUrl: payload.avatar_url || payload.profile?.avatar_url || null,
-            dateOfBirth: payload.profile?.date_of_birth || null,
-          };
-          window.localStorage.setItem("orp.session.v1", JSON.stringify(user));
-
-          // Try to fetch real profile data (proxied via Vite in local dev to avoid CORS)
-          try {
-            const response = await fetch("/proxy/auth/me", {
-              headers: {
-                Authorization: `Bearer ${searchParams.token}`,
-                Accept: "application/json",
-              },
-            });
-            if (response.ok) {
-              const userData = await response.json();
-              user = {
-                ...user,
-                userId: String(userData.id),
-                email: userData.email,
-                displayName: userData.name || user.displayName,
-                avatarUrl: userData.profile?.avatar_url || user.avatarUrl,
-                dateOfBirth: userData.profile?.date_of_birth || user.dateOfBirth,
-              };
-              window.localStorage.setItem("orp.session.v1", JSON.stringify(user));
-            }
-          } catch (fetchErr) {
-            console.warn("Could not fetch real user data (likely CORS in local dev). Using JWT fallback.");
-          }
-        }
-      } catch (e) {
-        console.error("Failed to parse SSO token locally", e);
-      }
-      throw redirect({
-        to: searchParams.returnTo || "/dashboard",
-      });
-    }
-    throw redirect({ to: "/login" });
-  },
-  component: () => null,
-});
-
 const logoutRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/api/auth/logout",
-  beforeLoad: () => {
-    window.localStorage.removeItem("orp.session.v1");
-    window.localStorage.removeItem("orp.session.token");
+  beforeLoad: async () => {
+    await signOut();
     throw redirect({ to: "/" });
   },
   component: () => null,
@@ -468,7 +390,6 @@ const routeTree = rootRoute.addChildren([
   termsOfServiceRoute,
   publicationDetailRoute,
   suspendedRoute,
-  ssoCallbackRoute,
   logoutRoute,
   template1Route,
   artifactViewRoute,

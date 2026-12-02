@@ -18,8 +18,18 @@ jobs:
         with:
           bun-version: latest
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
       - name: Install Dependencies
         run: bun install
+
+      - name: Verify Press Accounts and advertisement regressions
+        run: bunx vitest run server/auth/accounts.test.ts src/lib/openRocketsPromos.test.ts
+
+      - name: Check backend bundle
+        run: bun build server/index.ts --target=bun --packages=external --outfile /tmp/press-backend.js
 
       - name: Build Application
         run: bunx --bun vite build
@@ -63,3 +73,38 @@ jobs:
             
             \$PM2_PATH restart ecosystem.config.cjs --update-env || \$PM2_PATH start ecosystem.config.cjs
           "
+
+
+      - name: Verify public deployment and Accounts handoff
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const origin = 'https://press.openrockets.com';
+          let last;
+          for (let attempt = 0; attempt < 6; attempt++) {
+            try {
+              const health = await fetch(origin + '/api/health', {cache:'no-store',signal:AbortSignal.timeout(12000)});
+              assert.equal(health.status,200);
+              const anonymous = await fetch(origin + '/api/users/me', {cache:'no-store',signal:AbortSignal.timeout(12000)});
+              assert.equal(anonymous.status,200);
+              assert.equal((await anonymous.json()).loggedIn,false);
+              const destination='/hashtag/Research?q=math#latest';
+              const start=await fetch(origin + '/api/auth/start?'+new URLSearchParams({returnTo:destination}),{redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(12000)});
+              assert.equal(start.status,303);
+              const login=new URL(start.headers.get('location'));
+              assert.equal(login.origin,'https://accounts.openrockets.com');
+              const callback=new URL(login.searchParams.get('redirect_uri'));
+              assert.equal(callback.origin,origin);
+              assert.equal(callback.pathname,'/api/auth/sso-callback');
+              assert.equal(callback.searchParams.get('returnTo'),destination);
+              const state=start.headers.getSetCookie().find(c=>c.startsWith('__Host-orp_sso_'));
+              assert.ok(state?.includes('HttpOnly') && state.includes('Secure'));
+              console.log('Live Press health, signed-out session, secure state cookie and exact Accounts callback destination passed.');
+              process.exit(0);
+            } catch (err) {
+              last=err;
+              if(attempt<5) await new Promise(resolve=>setTimeout(resolve,5000));
+            }
+          }
+          throw last;
+          NODE

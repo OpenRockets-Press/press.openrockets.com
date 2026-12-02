@@ -18,7 +18,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/proxy/auth/me': {
-        target: 'https://openrocketsauth.alwaysdata.net',
+        target: 'https://accounts.openrockets.com',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/proxy\/auth\/me/, '/api/auth/me'),
         configure: (proxy, options) => {

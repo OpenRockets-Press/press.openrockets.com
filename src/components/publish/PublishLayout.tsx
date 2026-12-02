@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { getCurrentUser } from "@/lib/api";
-import { getSessionUser } from "@/lib/authStore";
+import { getSessionUser, fallbackAvatar } from "@/lib/authStore";
+import { OpenRocketsPromo } from "@/components/home/OpenRocketsPromo";
 import { queryKeys } from "@/lib/queryKeys";
 import { clsx } from "clsx";
 import { AdsInfoModal } from "@/components/ui/AdsInfoModal";
@@ -13,72 +14,6 @@ import { faTimes } from "@fortawesome/free-solid-svg-icons";
 
 interface PublishLayoutProps {
   children: ReactNode;
-}
-
-function AdSlot({ id, onOpenAdsInfo }: { id: string; onOpenAdsInfo: () => void }) {
-  return (
-    <div key={id} className="ad-shimmer-slot mobile-hide">
-      <div className="ad-attribution">
-        <a href="https://ads.openrockets.com" target="_blank" rel="noopener noreferrer" className="ad-attribution-logo-link">
-          <img src="https://ads.openrockets.com/assets/images/logo-45px.png" alt="OpenRockets Ads" className="ad-attribution-logo" />
-        </a>
-        <div className="ad-attribution-text-group">
-          <a href="https://ads.openrockets.com" target="_blank" rel="noopener noreferrer" className="ad-attribution-text">OpenRockets Ads</a>
-          <button 
-            type="button" 
-            className="ad-attribution-why" 
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onOpenAdsInfo();
-            }}
-          >
-            Why?
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function DynamicAdLoader({ onOpenAdsInfo }: { onOpenAdsInfo: () => void }) {
-  const [adCount, setAdCount] = useState(0);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const calculateAds = () => {
-      if (!containerRef.current) return;
-      
-      const viewportHeight = window.innerHeight;
-      const containerTop = containerRef.current.getBoundingClientRect().top;
-      
-      const availableHeight = viewportHeight - containerTop - 24; 
-      
-      const slotHeight = containerRef.current.offsetWidth || 280;
-      const gap = 16;
-      
-      if (availableHeight > 0) {
-        let count = Math.floor(availableHeight / (slotHeight + gap));
-        count = Math.max(0, Math.min(1, count)); 
-        setAdCount(count);
-      } else {
-        setAdCount(0);
-      }
-    };
-    
-    setTimeout(calculateAds, 50);
-    
-    window.addEventListener('resize', calculateAds);
-    return () => window.removeEventListener('resize', calculateAds);
-  }, []);
-
-  return (
-    <div ref={containerRef} className="mobile-hide" style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginTop: '16px' }}>
-      {Array.from({ length: adCount }).map((_, i) => (
-        <AdSlot key={`dyn-ad-${i}`} id={`dyn-ad-${i}`} onOpenAdsInfo={onOpenAdsInfo} />
-      ))}
-    </div>
-  );
 }
 
 export function PublishLayout({ children }: PublishLayoutProps) {
@@ -93,11 +28,7 @@ export function PublishLayout({ children }: PublishLayoutProps) {
     initialData: () => getSessionUser() ?? undefined,
   });
 
-  const getAvatarUrl = () => {
-    if ((user as any)?.avatarUrl) return (user as any).avatarUrl;
-    const seed = [user?.displayName, user?.email].filter(Boolean).join(' ') || 'User';
-    return `https://api.dicebear.com/10.x/stripes/svg?seed=${encodeURIComponent(seed)}`;
-  };
+  const getAvatarUrl = () => user?.avatarUrl || fallbackAvatar;
 
   return (
     <div className="home-page">
@@ -162,7 +93,7 @@ export function PublishLayout({ children }: PublishLayoutProps) {
                     style={currentPath === '/profile' ? { backgroundColor: '#faf8f0', borderRadius: '4px', padding: '6px 8px', width: '100%' } : { padding: '6px 8px', width: '100%' }}
                   >
                     <div className="sidebar-category-left" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <img src={getAvatarUrl()} alt="Profile" style={{ width: '16px', height: '16px', borderRadius: '50%' }} />
+                      <img src={getAvatarUrl()} referrerPolicy="no-referrer" onError={e => { if (!e.currentTarget.src.endsWith(fallbackAvatar)) e.currentTarget.src = fallbackAvatar; }} alt="Profile" style={{ width: '16px', height: '16px', borderRadius: '50%' }} />
                       <span>Your Profile</span>
                     </div>
                   </button>
@@ -172,8 +103,7 @@ export function PublishLayout({ children }: PublishLayoutProps) {
           </div>
 
           <div className="ad-shimmers-container">
-            <AdSlot id="hardcoded-ad" onOpenAdsInfo={() => setAdsModalOpen(true)} />
-            <DynamicAdLoader onOpenAdsInfo={() => setAdsModalOpen(true)} />
+            {[0,1,2].map(index => <OpenRocketsPromo key={index} index={index} onOpenAdsInfo={() => setAdsModalOpen(true)} />)}
           </div>
         </aside>
 

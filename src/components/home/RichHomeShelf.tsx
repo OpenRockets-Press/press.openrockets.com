@@ -1,4 +1,6 @@
-import { memo, useState, useEffect, useMemo, useRef } from "react";
+import { Fragment, memo, useState, useEffect, useMemo, useRef } from "react";
+import { OpenRocketsPromo } from "@/components/home/OpenRocketsPromo";
+import { mobileAdAfter } from "@/lib/openRocketsPromos";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { RichArticleCard, type RichArticleCardProps } from "@/components/home/RichArticleCard";
 import { useTranslationContext } from "@/lib/TranslationContext";
@@ -9,11 +11,13 @@ interface RichHomeShelfProps {
   items: RichArticleCardProps["article"][];
   hashtagLink?: string; // e.g. "/hashtag/Mathematics"
   emptyMessage?: React.ReactNode;
+  onOpenAdsInfo?: () => void;
 }
 
-function RichHomeShelfComponent({ testId, title, items, hashtagLink, emptyMessage }: RichHomeShelfProps) {
+function RichHomeShelfComponent({ testId, title, items, hashtagLink, emptyMessage, onOpenAdsInfo }: RichHomeShelfProps) {
   const navigate = useNavigate();
   const [isVisible, setIsVisible] = useState(false);
+  const [adSeed] = useState(() => testId + ':' + Math.random().toString(36).slice(2));
   const [loadState, setLoadState] = useState({ signature: "", loadedCount: 0, isExpanded: false });
   const sectionRef = useRef<HTMLElement>(null);
   const itemsSignature = useMemo(() => items.map(item => item?.id ?? item?.title ?? "").join("|"), [items]);
@@ -110,8 +114,8 @@ function RichHomeShelfComponent({ testId, title, items, hashtagLink, emptyMessag
             const item = isLastAndMorphing ? displayItems[0] : originalItem;
             
             return (
+              <Fragment key={`${originalItem.id}-${index}`}>
               <div 
-                key={`${item.id}-${index}`} 
                 className={`rich-card-wrapper ${isLastAndMorphing ? 'morphing-wrapper' : ''}`}
                 style={{ position: 'relative', height: '100%', display: 'flex', flexDirection: 'column' }}
               >
@@ -157,6 +161,10 @@ function RichHomeShelfComponent({ testId, title, items, hashtagLink, emptyMessag
                   </div>
                 )}
               </div>
+              {onOpenAdsInfo && mobileAdAfter(index, displayItems.length, adSeed) && (
+                <OpenRocketsPromo index={(index + testId.length) % 12} mobile onOpenAdsInfo={onOpenAdsInfo}/>
+              )}
+              </Fragment>
             );
           })
         )}

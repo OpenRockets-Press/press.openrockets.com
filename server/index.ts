@@ -32,16 +32,19 @@ import { storageRouter } from './routes/storage';
 import { auditRouter } from './routes/audit';
 import { cronRouter } from './routes/cron';
 import { ogRouter } from './routes/og';
+import { createAuthRouter } from './auth/accounts';
+import { ensurePressUser } from './auth/press-user';
 
 // Middleware
-app.use('*', logger());
+// The callback query contains an Accounts credential; never log it.
+app.use('*', (c,next) => c.req.path.startsWith('/api/auth/') ? next() : logger()(c,next));
 app.use('*', secureHeaders({
   crossOriginResourcePolicy: 'cross-origin',
 }));
 
 app.use('*', cors({
   origin: (origin) => origin || '*',
-  credentials: true,
+  credentials: false,
   allowMethods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowHeaders: ['Content-Type', 'Authorization', 'Cookie'],
   exposeHeaders: ['Content-Length', 'X-Kuma-Revision'],
@@ -107,6 +110,7 @@ app.use('/api/*', async (c, next) => {
 
 app.route('/api/publications', publicationsRouter);
 app.route('/api/users', usersRouter);
+app.route('/api/auth', createAuthRouter(ensurePressUser));
 app.route('/api/cases', casesRouter);
 app.route('/api/dashboards', dashboardsRouter);
 app.route('/api/storage', storageRouter);
@@ -133,7 +137,7 @@ app.get('/api/debug', (c) => {
 
 // Global Error Handling Middleware (Phase 26)
 app.onError((err, c) => {
-  console.error(`[Global Error] ${c.req.method} ${c.req.url}`, err);
+  console.error(`[Global Error] ${c.req.method} ${c.req.path}`, err.name);
   
   const isDev = process.env.NODE_ENV === 'development';
   const statusCode = err instanceof Error && (err as any).status ? (err as any).status : 500;
@@ -165,56 +169,7 @@ app.notFound((c) => {
   return c.text('Not Found', 404);
 });
 
-// Phase 3 Placeholder: SSO Callback from accounts.openrockets.com
-app.get('/api/auth/sso-callback', async (c) => {
-  const token = c.req.query('token');
-  const returnTo = c.req.query('returnTo') || '/dashboard';
-  
-  if (token) {
-    try {
-      const response = await fetch("https://openrocketsauth.alwaysdata.net/api/auth/me", {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: "application/json",
-        },
-      });
-
-      if (response.ok) {
-        const userData = await response.json();
-        const userId = String(userData.id);
-        const bestName = userData.name || 'Contributor';
-        const email = userData.email || 'user@example.com';
-
-        let [dbUser] = await db.select().from(users).where(eq(users.id, userId));
-        
-        if (!dbUser) {
-          await db.insert(users).values({
-            id: userId,
-            displayName: bestName,
-            email: email,
-            role: 'contributor',
-          });
-        } else {
-          // Always update name and email in case they changed on the SSO side
-          await db.update(users).set({
-            displayName: bestName,
-            email: email,
-          }).where(eq(users.id, userId));
-        }
-      } else {
-        console.error("SSO Token validation failed", response.status);
-      }
-    } catch (e) {
-      console.error("SSO Upsert Error", e);
-    }
-  }
-  
-  return c.redirect(`${returnTo}?token=${token}`);
-});
-
 // Serve Frontend Assets Custom Handler
-import * as fs from 'fs';
-import * as path from 'path';
 import { getMimeType } from 'hono/utils/mime';
 
 app.use('/assets/*', async (c, next) => {

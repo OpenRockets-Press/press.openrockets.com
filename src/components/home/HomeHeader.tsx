@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState, useRef, useContext } from "react";
+import { useEffect, useMemo, useState, useRef, useContext, useSyncExternalStore } from "react";
 import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import type { HomeInfoModalKind } from "@/components/home/HomeInfoModal";
-import { getSessionUser } from "@/lib/authStore";
+import { getSessionUser, subscribeSession, fetchSessionUser, signInHref, signOut, fallbackAvatar } from "@/lib/authStore";
 import { LanguagePicker } from "@/components/home/LanguagePicker";
 import { SearchContext, SidebarContext } from "@/routes/RootLayout";
 import { CATEGORY_HASHTAGS, NORMAL_HASHTAGS } from "@/lib/mockArticles";
@@ -24,7 +24,15 @@ export function HomeHeader({ onOpenInfo }: HomeHeaderProps) {
   const [dynamicPlaceholders, setDynamicPlaceholders] = useState<string[]>([
     "Search student research and journals...",
   ]);
-  const session = getSessionUser();
+  const session = useSyncExternalStore(subscribeSession, getSessionUser, getSessionUser);
+  useEffect(() => {
+    const refresh = () => { void fetchSessionUser(true); };
+    const visible = () => { if (document.visibilityState === 'visible') refresh(); };
+    refresh();
+    window.addEventListener('pageshow',refresh);
+    document.addEventListener('visibilitychange',visible);
+    return () => { window.removeEventListener('pageshow',refresh); document.removeEventListener('visibilitychange',visible); };
+  }, []);
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   
@@ -333,7 +341,9 @@ export function HomeHeader({ onOpenInfo }: HomeHeaderProps) {
                   onClick={() => setProfileOpen(!profileOpen)}
                 >
                   <img 
-                    src={session.avatarUrl || `https://api.dicebear.com/10.x/stripes/svg?seed=${encodeURIComponent([session.displayName, session.email].filter(Boolean).join(' ') || 'User')}`} 
+                    src={session.avatarUrl || fallbackAvatar}
+                    referrerPolicy="no-referrer"
+                    onError={e => { if (!e.currentTarget.src.endsWith(fallbackAvatar)) e.currentTarget.src = fallbackAvatar; }} 
                     alt="Profile" 
                     className="profile-avatar-img" 
                   />
@@ -372,9 +382,7 @@ export function HomeHeader({ onOpenInfo }: HomeHeaderProps) {
                         href="/" 
                         onClick={(e) => {
                           e.preventDefault();
-                          window.localStorage.removeItem("orp.session.token");
-                          window.localStorage.removeItem("orp.session.v1");
-                          window.location.href = "/";
+                          void signOut().then(() => window.location.assign("/")).catch(() => alert("Sign-out could not be completed. Please retry."));
                         }}
                         className="dropdown-item" 
                         style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
@@ -387,9 +395,9 @@ export function HomeHeader({ onOpenInfo }: HomeHeaderProps) {
                 )}
               </div>
             ) : (
-              <Link preload={false} to="/login" className="nav-link nav-link-cta header-sign-in-link">
+              <a href={signInHref()} onClick={e => { e.currentTarget.href = signInHref(); }} className="nav-link nav-link-cta header-sign-in-link">
                 Sign In
-              </Link>
+              </a>
             )}
           </div>
         </div>

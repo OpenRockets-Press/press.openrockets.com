@@ -3,40 +3,29 @@ import { db } from '../db';
 import { users } from '../db/schema';
 import { eq, desc, sql } from 'drizzle-orm';
 import { authMiddleware } from '../middleware/auth';
+import { getAccountsToken, verifyAccounts } from '../auth/accounts';
+import { ensurePressUser } from '../auth/press-user';
 
 export const usersRouter = new Hono();
 
 usersRouter.get('/me', async (c) => {
-  const authHeader = c.req.header('Authorization');
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return c.json({ loggedIn: false });
+  c.header('Cache-Control','private, no-store');
+  const token = getAccountsToken(c);
+  if (!token) return c.json({loggedIn:false});
+  const result = await verifyAccounts(token);
+  if (!result.identity) {
+    if (result.error === 'unavailable') return c.json({loggedIn:false},503);
+    return c.json({loggedIn:false},401);
   }
-
-  const token = authHeader.split(' ')[1];
   try {
-    const response = await fetch("https://openrocketsauth.alwaysdata.net/api/auth/me", {
-      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
-    });
-    if (!response.ok) return c.json({ loggedIn: false });
-
-    const userData = await response.json();
-    const userId = String(userData.id);
-    let [user] = await db.select().from(users).where(eq(users.id, userId));
-    
-    if (!user) return c.json({ loggedIn: false });
-
+    const identity = result.identity;
+    const user = await ensurePressUser(identity);
     return c.json({
-      userId: user.id,
-      displayName: user.displayName,
-      email: user.email,
-      role: user.role,
-      accountStatus: user.isSuspended ? 'suspended' : 'active',
-      consentTier: 'general',
-      loggedIn: true
+      userId:user.id, displayName:identity.name, email:identity.email,
+      role:user.role || 'contributor', accountStatus:user.isSuspended?'suspended':'active',
+      consentTier:'general', avatarUrl:identity.avatarUrl, dateOfBirth:identity.dateOfBirth, loggedIn:true,
     });
-  } catch (e) {
-    return c.json({ loggedIn: false });
-  }
+  } catch { return c.json({loggedIn:false},503); }
 });
 
 usersRouter.get('/', authMiddleware, async (c) => {

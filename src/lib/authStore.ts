@@ -13,86 +13,60 @@ export interface SessionUser {
 
 let cachedSession: SessionUser | null = null;
 let sessionPromise: Promise<SessionUser | null> | null = null;
-
-function hasWindow(): boolean {
-  return typeof window !== "undefined";
+let checkedAt = 0;
+let generation = 0;
+const listeners = new Set<() => void>();
+export const fallbackAvatar = '/brand/account-avatar.svg';
+export function subscribeSession(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
 }
-
-export async function fetchSessionUser(forceRefresh = false): Promise<SessionUser | null> {
-  if (!hasWindow()) return null;
-  
-  // Globally intercept SSO token from URL
-  const params = new URLSearchParams(window.location.search);
-  const urlToken = params.get("token");
-  if (urlToken) {
-    window.localStorage.setItem("orp.session.token", urlToken);
-    params.delete("token");
-    const newUrl = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
-    window.history.replaceState({}, '', newUrl);
-  }
-
-  const currentToken = window.localStorage.getItem("orp.session.token");
-
-  if (sessionPromise && !forceRefresh) return sessionPromise;
-
-  if (currentToken) {
-    sessionPromise = fetch("https://openrocketsauth.alwaysdata.net/api/auth/me", {
-      headers: { Authorization: `Bearer ${currentToken}` }
-    })
-    .then(async res => {
-      if (!res.ok) throw new Error("Invalid token");
-      const userData = await res.json();
-      const user: SessionUser = {
-        userId: String(userData.id || "mock-user-id"),
-        email: userData.email || "user@example.com",
-        displayName: userData.name || userData.displayName || "Contributor",
-        role: "contributor",
-        accountStatus: "active",
-        consentTier: "general",
-        avatarUrl: userData.avatarUrl || userData.avatar_url || userData.profile?.avatarUrl || null,
-        dateOfBirth: userData.profile?.date_of_birth || userData.profile?.dateOfBirth || null,
-      };
-      window.localStorage.setItem("orp.session.v1", JSON.stringify(user));
-      cachedSession = user;
-      return user;
-    })
-    .catch((err) => {
-      console.error("Failed to fetch session from auth server", err);
-      // Fallback to local storage if network fails but token exists
-      const raw = window.localStorage.getItem("orp.session.v1");
-      if (raw) return JSON.parse(raw);
-      return null;
-    });
-    
-    return sessionPromise;
-  }
-
-  return Promise.resolve(null);
-}
-
-export function getSessionUser(): SessionUser | null {
-  return cachedSession;
-}
-
-export function setSessionUser(user: SessionUser): void {
+function publish(user: SessionUser | null) {
   cachedSession = user;
+  checkedAt = Date.now();
+  listeners.forEach(listener => listener());
 }
-
+export function getSessionUser(): SessionUser | null { return cachedSession; }
+export async function fetchSessionUser(forceRefresh = false): Promise<SessionUser | null> {
+  if (typeof window === 'undefined') return null;
+  if (sessionPromise) return sessionPromise;
+  if (!forceRefresh && checkedAt && Date.now() - checkedAt < 30_000) return cachedSession;
+  const current = generation;
+  // Do not restore unverified legacy JWT data or store new credentials in JS.
+  try {
+    localStorage.removeItem('orp.session.token');
+    localStorage.removeItem('orp.session.v1');
+  } catch { /* private browsing */ }
+  sessionPromise = (async () => {
+    try {
+      const response = await fetch('/api/users/me', {credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
+      if (!response.ok) {
+        if (current === generation) publish(null);
+        return null;
+      }
+      const user = await response.json();
+      const verified = user.loggedIn === true && typeof user.userId === 'string' && user.userId ? user as SessionUser : null;
+      if (current === generation) publish(verified);
+      return current === generation ? verified : null;
+    } catch { if (current === generation) publish(null); return null; }
+    finally { if (current === generation) sessionPromise = null; }
+  })();
+  return sessionPromise;
+}
+export function setSessionUser(user: SessionUser): void { publish(user); }
 export function updateSessionStatus(status: AccountStatus): void {
-  if (!cachedSession) return;
-  cachedSession = { ...cachedSession, accountStatus: status };
+  if (cachedSession) publish({...cachedSession,accountStatus:status});
 }
-
 export function updateSessionRole(role: Role): void {
-  if (!cachedSession) return;
-  cachedSession = { ...cachedSession, role };
+  if (cachedSession) publish({...cachedSession,role});
 }
-
-export function clearSessionUser(): void {
-  cachedSession = null;
-  sessionPromise = Promise.resolve(null);
-  if (hasWindow()) {
-    // We could optionally trigger a logout request here if needed
-    // fetch("/api/auth/logout", { method: "POST" });
-  }
+export function clearSessionUser(): void { generation++; sessionPromise=null; publish(null); }
+export async function signOut(): Promise<void> {
+  const response = await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:'{}'});
+  if (!response.ok) throw new Error('Sign-out could not be completed.');
+  clearSessionUser();
+  try { localStorage.removeItem('orp.session.token'); localStorage.removeItem('orp.session.v1'); } catch { /* unavailable */ }
+}
+export function signInHref(returnTo = window.location.pathname + window.location.search + window.location.hash, mode = 'login') {
+  return '/api/auth/start?' + new URLSearchParams({returnTo,mode});
 }
