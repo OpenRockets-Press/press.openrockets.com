@@ -1,10 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { getApiBaseUrl } from "@/lib/api";
-import { pressAssetUrl } from "@/lib/pressAssetUrl";
-import { buildBannerSlides, MIN_FEATURED_VIEW_MS, recordFeaturedView, type BannerSlide } from "@/lib/homeBannerSlides";
-import { BannerLoading } from "./BannerLoading";
+import { useEffect, useState } from "react";
+import { ImageWithShimmer } from "@/components/ui/ImageWithShimmer";
 
 const SLIDE_INTERVAL_MS = 20_000;
+
 const SLIDES = [
   {
     src: "/brand/static/wp-content/slide0.png",
@@ -48,77 +46,80 @@ const SLIDES = [
   },
 ] as const;
 
-
-function BannerFrame({slide,onAdvance,visible}:{slide:BannerSlide;onAdvance:()=>void;visible:boolean}) {
-  const [state,setState]=useState<'loading'|'ready'|'failed'>('loading');
-  const src=pressAssetUrl(slide.src);
-  useEffect(()=>{
-    const timer=window.setTimeout(onAdvance,state==='ready'?SLIDE_INTERVAL_MS:state==='failed'?800:15000);
-    return ()=>window.clearTimeout(timer);
-  },[state,onAdvance]);
-  useEffect(()=>{
-    if(slide.kind!=='photo'||state!=='ready'||!visible)return;
-    const timer=window.setTimeout(()=>{void recordFeaturedView(slide.photo.pubId,getApiBaseUrl())},MIN_FEATURED_VIEW_MS);
-    return ()=>window.clearTimeout(timer);
-  },[slide,state,visible]);
-  const ready=state==='ready';
-  return (
-    <article className={'home-banner-slide press-archive-slide '+(slide.kind==='photo'?'press-archive-photo':'press-archive-promo')} aria-busy={state==='loading'}>
-      {ready&&slide.kind==='promo'&&<img className="press-archive-backdrop" src={src} alt="" aria-hidden="true"/>}
-      <img className={'home-banner-image'+(ready?' is-ready':'')} src={src} alt={slide.alt} loading="eager" decoding="async"
-        onLoad={()=>setState('ready')} onError={()=>setState('failed')}/>
-      {state==='loading'&&<div className="press-banner-loading"><BannerLoading /></div>}
-      {ready&&slide.kind==='photo'&&(
-        <a className="press-archive-caption" href={slide.href} aria-label={'Open artifact: '+slide.photo.title}>
-          <div className="press-archive-caption-inner">
-            <span className="press-archive-eyebrow">From the archive</span>
-            <h2>{slide.photo.title}</h2>
-            {slide.photo.subtitle&&<p className="press-archive-subtitle">{slide.photo.subtitle}</p>}
-            {slide.photo.authorName&&<p className="press-archive-credit">By {slide.photo.authorName}</p>}
-          </div>
-        </a>
-      )}
-    </article>
-  );
-}
-
 export function HomeBanner() {
-  const [photos,setPhotos]=useState<unknown[]>([]);
-  const [activeId,setActiveId]=useState('promo:'+SLIDES[0].src);
-  const [inView,setInView]=useState(false);
-  const [pageVisible,setPageVisible]=useState(()=>typeof document!=='undefined'&&document.visibilityState==='visible');
-  const root=useRef<HTMLElement>(null);
-  useEffect(()=>{
-    const controller=new AbortController();
-    fetch(getApiBaseUrl()+'/api/publications/featured-images',{signal:controller.signal,credentials:'omit'})
-      .then(r=>{if(!r.ok)throw new Error('Featured photos unavailable');return r.json()})
-      .then(r=>{if(!controller.signal.aborted&&Array.isArray(r.data))setPhotos(r.data)})
-      .catch(()=>{/* Keep the original promotion slides available during API outages. */});
-    return ()=>controller.abort();
-  },[]);
-  useEffect(()=>{
-    if(!root.current)return;
-    const handleVisibility=()=>setPageVisible(document.visibilityState==='visible');
-    document.addEventListener('visibilitychange',handleVisibility);
-    let observer:IntersectionObserver|undefined;
-    if(typeof IntersectionObserver!=='undefined'){
-      observer=new IntersectionObserver(([entry])=>setInView(Boolean(entry?.isIntersecting&&entry.intersectionRatio>=.5)),{threshold:[0,.5,1]});
-      observer.observe(root.current);
+  const [activeSlide, setActiveSlide] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(true);
+
+  useEffect(() => {
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (prefersReducedMotion) {
+      setIsPlaying(false);
     }
-    return ()=>{observer?.disconnect();document.removeEventListener('visibilitychange',handleVisibility)};
-  },[]);
-  const slides=useMemo(()=>buildBannerSlides(SLIDES,photos),[photos]);
-  const activeIndex=Math.max(0,slides.findIndex(s=>s.id===activeId));
-  const active=slides[activeIndex];
-  const advance=useMemo(()=>()=>setActiveId(current=>{
-    const index=Math.max(0,slides.findIndex(s=>s.id===current));
-    return slides[(index+1)%slides.length].id;
-  }),[slides]);
+  }, []);
+
+  useEffect(() => {
+    if (!isPlaying || SLIDES.length < 2) return;
+
+    const timer = window.setInterval(() => {
+      setActiveSlide((current) => (current + 1) % SLIDES.length);
+    }, SLIDE_INTERVAL_MS);
+
+    return () => {
+      window.clearInterval(timer);
+    };
+  }, [isPlaying]);
+
+  const trackClassName = `home-banner-track home-banner-track-${activeSlide}`;
+
   return (
-    <section ref={root} className="home-banner press-archive-banner" data-testid="home-banner" aria-label="Archive and OpenRockets stories">
-      <div className="home-banner-shell"><div className="home-banner-frame">
-        <BannerFrame key={active.id} slide={active} onAdvance={advance} visible={inView&&pageVisible}/>
-      </div></div>
+    <section className="home-banner" data-testid="home-banner" aria-label="Featured stories carousel">
+      <div className="home-banner-shell">
+        <div className="home-banner-frame">
+          <div className={trackClassName}>
+            {SLIDES.map((slide, slideIndex) => (
+              <article
+                key={slide.src}
+                className={`home-banner-slide${slideIndex === activeSlide ? " is-active" : ""}`}
+              >
+                <ImageWithShimmer
+                  className="home-banner-image"
+                  src={slide.src}
+                  alt={slide.alt}
+                  loading={slideIndex === activeSlide ? "eager" : "lazy"}
+                  decoding="async"
+                />
+              </article>
+            ))}
+          </div>
+
+          <div className="home-banner-indicators">
+            {SLIDES.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                className={`home-banner-indicator ${i === activeSlide ? 'active' : ''}`}
+                onClick={() => {
+                  setActiveSlide(i);
+                  setIsPlaying(false);
+                }}
+                aria-label={`Go to slide ${i + 1} of ${SLIDES.length}`}
+              />
+            ))}
+          </div>
+
+          <button
+            type="button"
+            className="home-banner-toggle"
+            aria-label={isPlaying ? "Pause banner carousel" : "Play banner carousel"}
+            onClick={() => setIsPlaying((value) => !value)}
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">
+              {isPlaying ? <><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></> : <path d="M7 4.5v15l13-7.5z"/>}
+            </svg>
+          </button>
+        </div>
+      </div>
     </section>
   );
 }

@@ -115,49 +115,6 @@ publicationsRouter.get('/', zValidator('query', getListQuerySchema), async (c) =
   });
 });
 
-// Only published image artifacts, never PDF covers or previews of code/3D models.
-// The production schema stores photograph uploads as "other" and image posters as "poster".
-const publicPhotoConditions = and(
-  eq(publications.status, 'published'),
-  eq(publications.division, 'artifacts'),
-  or(eq(publications.type, 'other'), eq(publications.type, 'poster')),
-  sql`lower(${publications.fileStorageKey}) regexp '[.](jpe?g|png|webp|bmp|avif)$'`
-);
-
-publicationsRouter.get('/featured-images', async (c) => {
-  const data = await db.select({
-    pubId: publications.pubId,
-    title: publications.title,
-    subtitle: publications.subtitle,
-    authorName: users.displayName,
-    imageKey: publications.fileStorageKey,
-    status: publications.status,
-    viewCount: publications.viewCount,
-  }).from(publications)
-    .leftJoin(users, eq(publications.authorId, users.id))
-    .where(publicPhotoConditions)
-    .orderBy(desc(publications.viewCount), desc(publications.publishedAt), desc(publications.id))
-    .limit(10);
-  c.header('Cache-Control', 'public, max-age=60');
-  return c.json({data});
-});
-
-// Use the same publication view counter, but only for an exact published image ID.
-publicationsRouter.post('/:pubId/banner-view', async (c) => {
-  const pubId = c.req.param('pubId');
-  if (!/^[a-zA-Z0-9]{1,50}$/.test(pubId)) return c.json({success:false},400);
-  c.header('Cache-Control','no-store');
-  try {
-    await db.update(publications)
-      .set({viewCount: sql`coalesce(${publications.viewCount}, 0) + 1`})
-      .where(and(publicPhotoConditions,eq(publications.pubId,pubId)));
-    return c.json({success:true});
-  } catch (error) {
-    console.error('Featured image view update failed',error);
-    return c.json({success:false},500);
-  }
-});
-
 publicationsRouter.get('/contributor', authMiddleware, async (c) => {
   const user = c.get('user');
   
