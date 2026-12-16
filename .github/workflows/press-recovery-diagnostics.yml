@@ -28,47 +28,46 @@ jobs:
           git rev-parse --short HEAD
           echo "=== Existing environment file ==="
           if [ -r .env ]; then echo 'Environment file present'; else echo 'Environment file unavailable'; fi
-          echo "=== Local MySQL service identity and listener ==="
-          systemctl is-active mysql || true
-          ss -ltn | awk '$4 ~ /:3306$/ {print $4}'
-          echo "=== Existing configured account on local MySQL, read only ==="
+          echo "=== Verify the existing database route once more ==="
+          ip -4 route get 10.0.0.213 2>&1 || true
+          if timeout 6 bash -c 'true < /dev/tcp/10.0.0.213/3306' 2>/dev/null; then echo 'Database TCP reachable'; else echo 'Database TCP unreachable'; fi
+          ip -4 neigh show 10.0.0.213 || true
+          echo "=== Existing authorized cloud management client ==="
+          if command -v openstack >/dev/null 2>&1; then
+            echo 'OpenStack CLI installed'
+            if [ -n "$OS_CLOUD" ] || [ -n "$OS_AUTH_URL" ] || [ -r "$HOME/.config/openstack/clouds.yaml" ] || [ -r /etc/openstack/clouds.yaml ]; then
+              echo 'Existing client configuration detected'
+              if timeout 25 openstack port list --fixed-ip ip-address=10.0.0.213 -c ID -c Status -c 'Device ID' -f json 2>/dev/null; then
+                echo 'Matching port lookup completed'
+              else
+                echo 'Existing cloud management authentication or lookup unavailable'
+              fi
+            else
+              echo 'No existing OpenStack client configuration'
+            fi
+          else
+            echo 'OpenStack CLI unavailable'
+          fi
+          echo "=== Network service health ==="
+          systemctl is-active systemd-networkd || true
+          echo "=== VPS uptime ==="
+          uptime -s
+          echo "=== Existing object storage endpoint connectivity ==="
           export PATH="$HOME/.bun/bin:/usr/local/bin:$PATH"
           timeout 20 bun --env-file=.env -e '
-            import mysql from "mysql2/promise";
-            const raw=process.env.DATABASE_URL;
-            if(!raw){console.log("DATABASE_URL missing");process.exit(1)}
-            const target=new URL(raw);
-            console.log("Configured database name:",target.pathname.replace(/^\//,""));
-            target.hostname="127.0.0.1";
-            let conn;
-            try{
-              conn=await mysql.createConnection({uri:target.href,connectTimeout:5000});
-              const [rows]=await conn.query("SELECT COUNT(*) AS total, SUM(status = ?) AS published, MAX(published_at) AS latestPublished FROM publications",["published"]);
-              console.log("Local database publication summary:",JSON.stringify(rows[0]));
-              const [users]=await conn.query("SELECT COUNT(*) AS total FROM users");
-              console.log("Local user count:",users[0].total);
-            }catch(err){console.log("Local configured-account error:",err.code||err.name);process.exitCode=1}
-            finally{if(conn)await conn.end()}
+            const candidates=["S3_ENDPOINT","S3_ENDPOINT_URL","AWS_ENDPOINT_URL_S3","AWS_ENDPOINT_URL","OBJECT_STORAGE_ENDPOINT","MINIO_ENDPOINT"];
+            for(const key of candidates){
+              const raw=process.env[key];
+              if(!raw)continue;
+              try{
+                const u=new URL(raw);
+                const r=await fetch(u.origin,{method:"HEAD",signal:AbortSignal.timeout(5000)});
+                console.log("Configured storage endpoint HTTP status:",r.status);
+              }catch(err){console.log("Configured storage endpoint not reachable:",err.cause?.code||err.name)}
+              process.exit(0);
+            }
+            console.log("No recognized storage endpoint environment variable");
           ' 2>/dev/null || true
-          echo "=== Existing local databases (read only) ==="
-          if sudo -n mysql --batch --skip-column-names -e "SELECT table_schema FROM information_schema.tables WHERE table_name='publications' AND table_schema NOT IN ('mysql','sys','information_schema','performance_schema') ORDER BY table_schema" 2>/dev/null > /tmp/press-recovery-db-list.txt; then
-            while IFS= read -r db; do
-              case "$db" in (*[!a-zA-Z0-9_]*|'') continue;; esac
-              printf 'Database %s: ' "$db"
-              sudo -n mysql --batch --skip-column-names --database="$db" -e "SELECT COUNT(*),SUM(status='published'),MAX(published_at) FROM publications" 2>/dev/null || echo 'Publication summary unavailable'
-              printf 'User count: '
-              sudo -n mysql --batch --skip-column-names --database="$db" -e "SELECT COUNT(*) FROM users" 2>/dev/null || echo 'User summary unavailable'
-            done < /tmp/press-recovery-db-list.txt
-            rm -f /tmp/press-recovery-db-list.txt
-          else
-            echo 'Local administrative read-only probe unavailable'
-          fi
-          echo "=== Existing backup directory metadata only ==="
-          for dir in /var/backups "$HOME/backups" "$HOME/press.openrockets.com/backups"; do
-            if [ -d "$dir" ]; then
-              find "$dir" -maxdepth 2 -type f \( -iname '*.sql' -o -iname '*.sql.gz' -o -iname '*.dump' \) -printf '%TY-%Tm-%Td %s bytes %f\n' 2>/dev/null | head -n 20
-            fi
-          done
           echo "=== Public API checks ==="
           for path in '/api/health' '/api/publications?limit=1'; do
             printf '%s: ' "$path"
