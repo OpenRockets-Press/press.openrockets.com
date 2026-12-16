@@ -28,33 +28,47 @@ jobs:
           git rev-parse --short HEAD
           echo "=== Existing environment file ==="
           if [ -r .env ]; then echo 'Environment file present'; else echo 'Environment file unavailable'; fi
-          echo "=== Network links and routes ==="
-          ip -brief link
-          ip -4 route get 10.0.0.213 2>&1 || true
-          ip -4 neigh show 10.0.0.213 || true
-          echo "=== Relevant system services ==="
-          systemctl list-units --all --type=service --no-legend --plain | awk 'tolower($1) ~ /(mysql|mariadb|wireguard|wg-quick|openvpn|tailscale|networkd|networkmanager|strongswan|ipsec|cloud-init)/ {print $1,$2,$3,$4}'
-          echo "=== TCP database connectivity ==="
-          if timeout 6 bash -c 'true < /dev/tcp/10.0.0.213/3306' 2>/dev/null; then echo 'Database TCP reachable'; else echo 'Database TCP unreachable'; fi
-          echo "=== Local database listener ==="
+          echo "=== Local MySQL service identity and listener ==="
+          systemctl is-active mysql || true
           ss -ltn | awk '$4 ~ /:3306$/ {print $4}'
-          echo "=== Read-only SQL probe ==="
+          echo "=== Existing configured account on local MySQL, read only ==="
           export PATH="$HOME/.bun/bin:/usr/local/bin:$PATH"
           timeout 20 bun --env-file=.env -e '
             import mysql from "mysql2/promise";
             const raw=process.env.DATABASE_URL;
             if(!raw){console.log("DATABASE_URL missing");process.exit(1)}
-            let url;
-            try{url=new URL(raw)}catch{console.log("DATABASE_URL invalid");process.exit(1)}
-            console.log("Configured DB host:",url.hostname,"port:",url.port||"3306");
+            const target=new URL(raw);
+            console.log("Configured database name:",target.pathname.replace(/^\//,""));
+            target.hostname="127.0.0.1";
             let conn;
             try{
-              conn=await mysql.createConnection({uri:raw,connectTimeout:5000});
-              const [rows]=await conn.query("SELECT COUNT(*) AS count FROM publications WHERE status = ?",["published"]);
-              console.log("Published records:",rows[0].count);
-            }catch(err){console.log("Read-only DB error:",err.code||err.name);process.exitCode=1}
+              conn=await mysql.createConnection({uri:target.href,connectTimeout:5000});
+              const [rows]=await conn.query("SELECT COUNT(*) AS total, SUM(status = ?) AS published, MAX(published_at) AS latestPublished FROM publications",["published"]);
+              console.log("Local database publication summary:",JSON.stringify(rows[0]));
+              const [users]=await conn.query("SELECT COUNT(*) AS total FROM users");
+              console.log("Local user count:",users[0].total);
+            }catch(err){console.log("Local configured-account error:",err.code||err.name);process.exitCode=1}
             finally{if(conn)await conn.end()}
           ' 2>/dev/null || true
+          echo "=== Existing local databases (read only) ==="
+          if sudo -n mysql --batch --skip-column-names -e "SELECT table_schema FROM information_schema.tables WHERE table_name='publications' AND table_schema NOT IN ('mysql','sys','information_schema','performance_schema') ORDER BY table_schema" 2>/dev/null > /tmp/press-recovery-db-list.txt; then
+            while IFS= read -r db; do
+              case "$db" in (*[!a-zA-Z0-9_]*|'') continue;; esac
+              printf 'Database %s: ' "$db"
+              sudo -n mysql --batch --skip-column-names --database="$db" -e "SELECT COUNT(*),SUM(status='published'),MAX(published_at) FROM publications" 2>/dev/null || echo 'Publication summary unavailable'
+              printf 'User count: '
+              sudo -n mysql --batch --skip-column-names --database="$db" -e "SELECT COUNT(*) FROM users" 2>/dev/null || echo 'User summary unavailable'
+            done < /tmp/press-recovery-db-list.txt
+            rm -f /tmp/press-recovery-db-list.txt
+          else
+            echo 'Local administrative read-only probe unavailable'
+          fi
+          echo "=== Existing backup directory metadata only ==="
+          for dir in /var/backups "$HOME/backups" "$HOME/press.openrockets.com/backups"; do
+            if [ -d "$dir" ]; then
+              find "$dir" -maxdepth 2 -type f \( -iname '*.sql' -o -iname '*.sql.gz' -o -iname '*.dump' \) -printf '%TY-%Tm-%Td %s bytes %f\n' 2>/dev/null | head -n 20
+            fi
+          done
           echo "=== Public API checks ==="
           for path in '/api/health' '/api/publications?limit=1'; do
             printf '%s: ' "$path"
