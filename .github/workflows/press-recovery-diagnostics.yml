@@ -1,4 +1,4 @@
-name: Press recovery - isolate failure timing and network
+name: Press recovery - verify MySQL failure timeline
 on:
   push:
     branches: [recovery/press-network-diagnostics]
@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - name: Compare gateway, database reachability and historical error timing
+      - name: Confirm MySQL-specific error history and current connectivity
         env:
           SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           HOST: ${{ secrets.VPS_HOST }}
@@ -31,43 +31,49 @@ jobs:
             printf '%s: ' "$path"
             curl -sS --max-time 12 -o /dev/null -w '%{http_code}\n' "https://press.openrockets.com$path" || true
           done
-          echo "=== OCI region (no identifiers or credentials) ==="
-          curl -fsS --max-time 5 -H 'Authorization: Bearer Oracle' http://169.254.169.254/opc/v2/instance/ | python3 -c 'import json,sys; d=json.load(sys.stdin);print("Region:",d.get("canonicalRegionName",d.get("region","unknown")))' || true
-          echo "=== Existing environment file modification time ==="
-          stat -c '%y' .env
-          echo "=== Database route and gateway control ==="
-          ip -4 route get 10.0.0.213 || true
-          gw=$(ip -4 route show default | awk 'NR==1 {print $3}')
-          if [ -n "$gw" ]; then
-            ping -c 1 -W 2 "$gw" >/dev/null 2>&1 || true
-            ip -4 neigh show "$gw" || true
-          fi
-          if timeout 6 bash -c 'true < /dev/tcp/10.0.0.213/3306' 2>/dev/null; then echo 'Database TCP reachable'; else echo 'Database TCP unreachable'; fi
-          ip -4 neigh show 10.0.0.213 || true
-          echo "=== Historical error timing (only timestamp and error code) ==="
+          echo "=== Historical MySQL-specific failures ==="
           python3 - <<'PY'
           import re
           from pathlib import Path
-          for path in [Path('logs/err.log'),Path.home()/'.pm2/logs/orp-api-error.log']:
-              if not path.is_file():continue
-              events=[]
-              with path.open(errors='replace') as fp:
-                  for line in fp:
-                      date=re.search(r'20\d\d-\d\d-\d\d[ T]\d\d:\d\d(?::\d\d)?(?:[.,]\d+)?(?:\s*Z|[+-]\d\d:?\d\d)?',line)
-                      error=re.search(r'\b(?:EHOSTUNREACH|ECONNREFUSED|ETIMEDOUT|ENETUNREACH|ECONNRESET|ER_ACCESS_DENIED_ERROR|PROTOCOL_CONNECTION_LOST)\b',line)
-                      if date and error:events.append((date.group(0),error.group(0)))
-              print("Timestamped connection errors:",len(events))
-              print("Earliest five:",events[:5])
-              print("Latest five:",events[-5:])
+          from collections import Counter
+          for p in [Path('logs/err.log'),Path.home()/'.pm2/logs/orp-api-error.log']:
+              if not p.is_file(): continue
+              lines=p.read_text(errors='replace').splitlines()
+              counts=Counter()
+              results=[]
+              for i,line in enumerate(lines):
+                  code=re.search(r'\b(EHOSTUNREACH|ECONNREFUSED|ETIMEDOUT|ENETUNREACH|ECONNRESET|ER_ACCESS_DENIED_ERROR|PROTOCOL_CONNECTION_LOST)\b',line)
+                  if not code: continue
+                  nearby='\n'.join(lines[max(0,i-8):i+12])
+                  date=re.search(r'20\d\d-\d\d-\d\d[ T]\d\d:\d\d(?::\d\d)?',line)
+                  if not date:
+                      dates=re.findall(r'20\d\d-\d\d-\d\d[ T]\d\d:\d\d(?::\d\d)?','\n'.join(lines[max(0,i-8):i+1]))
+                      timestamp=dates[-1] if dates else 'unknown'
+                  else: timestamp=date.group(0)
+                  exact='10.0.0.213' in nearby and '3306' in nearby
+                  mysql=bool(re.search(r'mysql2|MySql|drizzle-orm/mysql|Failed query:|from .publications.',nearby,re.I))
+                  classification='configured MySQL endpoint' if exact else 'MySQL-related context' if mysql else 'unclassified connection error'
+                  counts[classification]+=1
+                  results.append((timestamp,code.group(1),classification))
+              print("Connection error classifications:",dict(counts))
+              print("Earliest exact endpoint events:",[x for x in results if x[2]=='configured MySQL endpoint'][:8])
+              print("Earliest MySQL-related events:",[x for x in results if x[2]=='MySQL-related context'][:8])
+              print("Latest endpoint events:",[x for x in results if x[2]=='configured MySQL endpoint'][-5:])
           PY
-          echo "=== Public OCI status API ==="
-          python3 - <<'PY'
-          import urllib.request,json
-          for endpoint in ('status.json','incidents/unresolved.json'):
-              try:
-                  with urllib.request.urlopen('https://ocistatus.oraclecloud.com/api/v2/'+endpoint,timeout=8) as resp: d=json.load(resp)
-                  if endpoint=='status.json':print('OCI public status:',d.get('status',{}).get('description','unknown'))
-                  else:print('OCI unresolved incidents:',[(i.get('name'),i.get('status')) for i in d.get('incidents',[])][:15])
-              except Exception as exc:print('Public status endpoint unavailable:',type(exc).__name__)
-          PY
+          echo "=== Current database route and TCP ==="
+          ip -4 route get 10.0.0.213 || true
+          if timeout 6 bash -c 'true < /dev/tcp/10.0.0.213/3306' 2>/dev/null; then echo 'Database TCP reachable'; else echo 'Database TCP unreachable'; fi
+          ip -4 neigh show 10.0.0.213 || true
+          echo "=== Authenticated read-only database test ==="
+          export PATH="$HOME/.bun/bin:/usr/local/bin:$PATH"
+          timeout 15 bun --env-file=.env -e '
+            import mysql from "mysql2/promise";
+            let conn;
+            try {
+              conn=await mysql.createConnection({uri:process.env.DATABASE_URL,connectTimeout:6000});
+              const [rows]=await conn.query("SELECT COUNT(*) AS n FROM publications WHERE status = ?",["published"]);
+              console.log("Published records:",rows[0].n);
+            }catch(err){console.log("Database error:",err.code||err.name)}
+            finally{if(conn)await conn.end()}
+          ' 2>/dev/null || true
           REMOTE
