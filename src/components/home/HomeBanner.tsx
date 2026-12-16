@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getApiBaseUrl } from "@/lib/api";
 import { pressAssetUrl } from "@/lib/pressAssetUrl";
 import { buildBannerSlides, MIN_FEATURED_VIEW_MS, recordFeaturedView, type BannerSlide } from "@/lib/homeBannerSlides";
-import { Spinner } from "@/components/ui/Spinner";
+import { BannerLoading } from "./BannerLoading";
 
 const SLIDE_INTERVAL_MS = 20_000;
 const SLIDES = [
@@ -67,7 +67,7 @@ function BannerFrame({slide,onAdvance,visible}:{slide:BannerSlide;onAdvance:()=>
       {ready&&slide.kind==='promo'&&<img className="press-archive-backdrop" src={src} alt="" aria-hidden="true"/>}
       <img className={'home-banner-image'+(ready?' is-ready':'')} src={src} alt={slide.alt} loading="eager" decoding="async"
         onLoad={()=>setState('ready')} onError={()=>setState('failed')}/>
-      {state==='loading'&&<div className="press-banner-loading"><Spinner /></div>}
+      {state==='loading'&&<div className="press-banner-loading"><BannerLoading /></div>}
       {ready&&slide.kind==='photo'&&(
         <a className="press-archive-caption" href={slide.href} aria-label={'Open artifact: '+slide.photo.title}>
           <div className="press-archive-caption-inner">
