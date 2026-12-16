@@ -9,6 +9,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Check OCI identity and start exact matching database only if inactive
         env:
           SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
@@ -21,7 +24,13 @@ jobs:
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_rsa
           ssh-keyscan -T 10 -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
-          ssh -o BatchMode=yes -o ConnectTimeout=15 "$USER@$HOST" 'bash -s' <<'REMOTE'
+          python -m pip install --disable-pip-version-check --quiet --target "$RUNNER_TEMP/press-oci-sdk" oci
+          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/press-oci-sdk.tgz" press-oci-sdk
+          remote_dir="/tmp/press-oci-recovery-$GITHUB_RUN_ID"
+          ssh -o BatchMode=yes -o ConnectTimeout=15 "$USER@$HOST" "umask 077; mkdir -p '$remote_dir/sdk'"
+          scp -o BatchMode=yes "$RUNNER_TEMP/press-oci-sdk.tgz" "$USER@$HOST:$remote_dir/sdk.tgz"
+          ssh -o BatchMode=yes "$USER@$HOST" "tar -xzf '$remote_dir/sdk.tgz' -C '$remote_dir/sdk' --strip-components=1 && rm -f '$remote_dir/sdk.tgz'"
+          ssh -o BatchMode=yes -o ConnectTimeout=15 "$USER@$HOST" "RECOVERY_RUN_ID=$GITHUB_RUN_ID bash -s" <<'REMOTE'
           set +x
           cd ~/press.openrockets.com || exit 1
           echo "=== Application revision ==="
@@ -31,15 +40,10 @@ jobs:
           echo "=== Authorized OCI instance principal recovery ==="
           metadata=$(curl -fsS --max-time 5 -H 'Authorization: Bearer Oracle' http://169.254.169.254/opc/v2/instance/ 2>/dev/null || true)
           compartment=$(printf '%s' "$metadata" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("compartmentId",""))' 2>/dev/null || true)
-          if [ -n "$compartment" ]; then
-            tmp=$(mktemp -d)
-            trap 'rm -rf "$tmp"' EXIT
-            echo "Python: $(python3 --version)"
-            if python3 -m venv "$tmp/venv" > "$tmp/venv.log" 2>&1; then
-              py="$tmp/venv/bin/python"
-              if timeout 100 "$py" -m pip install --disable-pip-version-check --quiet oci > "$tmp/install.log" 2>&1; then
-                echo 'Isolated OCI SDK ready'
-                OCI_COMPARTMENT="$compartment" timeout 65 "$py" - <<'PY'
+          tmp=/tmp/press-oci-recovery-$RECOVERY_RUN_ID
+          trap 'rm -rf "$tmp"' EXIT
+          if [ -n "$compartment" ] && [ -d "$tmp/sdk" ]; then
+            OCI_COMPARTMENT="$compartment" PYTHONPATH="$tmp/sdk" timeout 70 python3 - <<'PY'
           import os, oci
           try:
               signer = oci.auth.signers.InstancePrincipalsSecurityTokenSigner()
@@ -50,8 +54,7 @@ jobs:
               for summary in systems:
                   endpoints = getattr(summary,"endpoints",None) or []
                   match = any(getattr(e,"ip_address",None)=="10.0.0.213" for e in endpoints) or getattr(summary,"ip_address",None)=="10.0.0.213"
-                  if match:
-                      matches.append(summary)
+                  if match: matches.append(summary)
                   print("DB lifecycle:",summary.lifecycle_state,"exact IP match:",match)
               if len(matches)==1:
                   db=client.get_db_system(matches[0].id).data
@@ -60,7 +63,7 @@ jobs:
                       response=client.start_db_system(db.id)
                       print("Authorized start of existing DB accepted:",response.status)
                   else:
-                      print("No start attempted: database not in INACTIVE state")
+                      print("No start attempted: database not INACTIVE")
               else:
                   print("No unique matching database; no changes")
           except oci.exceptions.ServiceError as exc:
@@ -68,16 +71,8 @@ jobs:
           except Exception as exc:
               print("OCI instance principal unavailable:",type(exc).__name__)
           PY
-              else
-                echo 'Isolated SDK installation failed'
-                grep -Ei 'No module named|No matching distribution|Could not find|No space left|externally-managed|Connection refused|Temporary failure|Permission denied' "$tmp/install.log" | cut -c1-180 | head -n 4 || true
-              fi
-            else
-              echo 'Python virtual environment creation failed'
-              grep -Ei 'ensurepip|venv|No module named|No space left' "$tmp/venv.log" | cut -c1-180 | head -n 4 || true
-            fi
           else
-            echo 'Instance metadata unavailable'
+            echo 'Instance metadata or temporary SDK unavailable'
           fi
           echo "=== Database network recheck ==="
           if timeout 6 bash -c 'true < /dev/tcp/10.0.0.213/3306' 2>/dev/null; then echo 'Database TCP reachable'; else echo 'Database TCP unreachable'; fi
