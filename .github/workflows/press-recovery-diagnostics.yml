@@ -1,4 +1,4 @@
-name: Press recovery - read-only network diagnostics
+name: Press recovery - authorized database availability
 on:
   push:
     branches: [recovery/press-network-diagnostics]
@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - name: Check existing VPS connectivity and database without changing data
+      - name: Check OCI identity and start exact matching database only if inactive
         env:
           SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           HOST: ${{ secrets.VPS_HOST }}
@@ -28,35 +28,53 @@ jobs:
           git rev-parse --short HEAD
           echo "=== Existing environment file ==="
           if [ -r .env ]; then echo 'Environment file present'; else echo 'Environment file unavailable'; fi
-          echo "=== OCI instance-principal read-only database lookup ==="
+          echo "=== Authorized OCI instance principal recovery ==="
           metadata=$(curl -fsS --max-time 5 -H 'Authorization: Bearer Oracle' http://169.254.169.254/opc/v2/instance/ 2>/dev/null || true)
           compartment=$(printf '%s' "$metadata" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("compartmentId",""))' 2>/dev/null || true)
           if [ -n "$compartment" ]; then
             tmp=$(mktemp -d)
             trap 'rm -rf "$tmp"' EXIT
-            if timeout 100 python3 -m pip install --disable-pip-version-check --quiet --target "$tmp" oci > "$tmp/install.log" 2>&1; then
-              echo 'Temporary OCI SDK ready (no system installation)'
-              OCI_COMPARTMENT="$compartment" PYTHONPATH="$tmp" timeout 45 python3 - <<'PY'
-          import os
-          import oci
+            echo "Python: $(python3 --version)"
+            if python3 -m venv "$tmp/venv" > "$tmp/venv.log" 2>&1; then
+              py="$tmp/venv/bin/python"
+              if timeout 100 "$py" -m pip install --disable-pip-version-check --quiet oci > "$tmp/install.log" 2>&1; then
+                echo 'Isolated OCI SDK ready'
+                OCI_COMPARTMENT="$compartment" timeout 65 "$py" - <<'PY'
+          import os, oci
           try:
               signer = oci.auth.signers.InstancePrincipalsSecurityTokenSigner()
-              client = oci.mysql.DbSystemClient(config={}, signer=signer, timeout=(5,12), retry_strategy=oci.retry.NoneRetryStrategy())
-              response = client.list_db_systems(os.environ["OCI_COMPARTMENT"])
-              print("OCI authorized lookup succeeded; database systems returned:", len(response.data))
-              for db in response.data:
-                  endpoints = getattr(db,"endpoints",None) or []
-                  match = any(getattr(e,"ip_address",None)=="10.0.0.213" for e in endpoints)
-                  print("Database lifecycle:",db.lifecycle_state,"matches configured IP:",match)
+              client = oci.mysql.DbSystemClient(config={}, signer=signer, timeout=(5,15), retry_strategy=oci.retry.NoneRetryStrategy())
+              systems = oci.pagination.list_call_get_all_results(client.list_db_systems, os.environ["OCI_COMPARTMENT"]).data
+              print("OCI authorized lookup succeeded; systems:",len(systems))
+              matches = []
+              for summary in systems:
+                  endpoints = getattr(summary,"endpoints",None) or []
+                  match = any(getattr(e,"ip_address",None)=="10.0.0.213" for e in endpoints) or getattr(summary,"ip_address",None)=="10.0.0.213"
                   if match:
-                      print("Matching database lifecycle:",db.lifecycle_state)
+                      matches.append(summary)
+                  print("DB lifecycle:",summary.lifecycle_state,"exact IP match:",match)
+              if len(matches)==1:
+                  db=client.get_db_system(matches[0].id).data
+                  print("Matched DB lifecycle:",db.lifecycle_state)
+                  if db.lifecycle_state=="INACTIVE":
+                      response=client.start_db_system(db.id)
+                      print("Authorized start of existing DB accepted:",response.status)
+                  else:
+                      print("No start attempted: database not in INACTIVE state")
+              else:
+                  print("No unique matching database; no changes")
           except oci.exceptions.ServiceError as exc:
               print("OCI management request failed:",exc.status,exc.code)
           except Exception as exc:
               print("OCI instance principal unavailable:",type(exc).__name__)
           PY
+              else
+                echo 'Isolated SDK installation failed'
+                grep -Ei 'No module named|No matching distribution|Could not find|No space left|externally-managed|Connection refused|Temporary failure|Permission denied' "$tmp/install.log" | cut -c1-180 | head -n 4 || true
+              fi
             else
-              echo 'Temporary OCI SDK installation unavailable'
+              echo 'Python virtual environment creation failed'
+              grep -Ei 'ensurepip|venv|No module named|No space left' "$tmp/venv.log" | cut -c1-180 | head -n 4 || true
             fi
           else
             echo 'Instance metadata unavailable'
