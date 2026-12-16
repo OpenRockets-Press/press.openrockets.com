@@ -1,0 +1,63 @@
+name: Press recovery - read-only network diagnostics
+on:
+  push:
+    branches: [recovery/press-network-diagnostics]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Check existing VPS connectivity and database without changing data
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          USER: ${{ secrets.VPS_USERNAME }}
+        shell: bash
+        run: |
+          set -eu
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_rsa
+          ssh-keyscan -T 10 -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -o BatchMode=yes -o ConnectTimeout=15 "$USER@$HOST" 'bash -s' <<'REMOTE'
+          set +x
+          cd ~/press.openrockets.com || exit 1
+          echo "=== Application revision ==="
+          git rev-parse --short HEAD
+          echo "=== Existing environment file ==="
+          if [ -r .env ]; then echo 'Environment file present'; else echo 'Environment file unavailable'; fi
+          echo "=== Network links and routes ==="
+          ip -brief link
+          ip -4 route get 10.0.0.213 2>&1 || true
+          ip -4 neigh show 10.0.0.213 || true
+          echo "=== Relevant system services ==="
+          systemctl list-units --all --type=service --no-legend --plain | awk 'tolower($1) ~ /(mysql|mariadb|wireguard|wg-quick|openvpn|tailscale|networkd|networkmanager|strongswan|ipsec|cloud-init)/ {print $1,$2,$3,$4}'
+          echo "=== TCP database connectivity ==="
+          if timeout 6 bash -c 'true < /dev/tcp/10.0.0.213/3306' 2>/dev/null; then echo 'Database TCP reachable'; else echo 'Database TCP unreachable'; fi
+          echo "=== Local database listener ==="
+          ss -ltn | awk '$4 ~ /:3306$/ {print $4}'
+          echo "=== Read-only SQL probe ==="
+          export PATH="$HOME/.bun/bin:/usr/local/bin:$PATH"
+          timeout 20 bun --env-file=.env -e '
+            import mysql from "mysql2/promise";
+            const raw=process.env.DATABASE_URL;
+            if(!raw){console.log("DATABASE_URL missing");process.exit(1)}
+            let url;
+            try{url=new URL(raw)}catch{console.log("DATABASE_URL invalid");process.exit(1)}
+            console.log("Configured DB host:",url.hostname,"port:",url.port||"3306");
+            let conn;
+            try{
+              conn=await mysql.createConnection({uri:raw,connectTimeout:5000});
+              const [rows]=await conn.query("SELECT COUNT(*) AS count FROM publications WHERE status = ?",["published"]);
+              console.log("Published records:",rows[0].count);
+            }catch(err){console.log("Read-only DB error:",err.code||err.name);process.exitCode=1}
+            finally{if(conn)await conn.end()}
+          ' 2>/dev/null || true
+          echo "=== Public API checks ==="
+          for path in '/api/health' '/api/publications?limit=1'; do
+            printf '%s: ' "$path"
+            curl -sS --max-time 12 -o /dev/null -w '%{http_code}\n' "https://press.openrockets.com$path" || true
+          done
+          REMOTE
