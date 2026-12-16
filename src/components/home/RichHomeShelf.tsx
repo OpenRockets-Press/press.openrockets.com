@@ -1,4 +1,5 @@
 import { Fragment, memo, useState, useMemo } from "react";
+import { Spinner } from "@/components/ui/Spinner";
 import { OpenRocketsPromo } from "@/components/home/OpenRocketsPromo";
 import { mobileAdAfter } from "@/lib/openRocketsPromos";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -42,10 +43,7 @@ function RichHomeShelfComponent({ testId, title, items, hashtagLink, emptyMessag
       </div>
       <div className="shelf-grid">
         {loading && items.length === 0 ? (
-          // Shimmer loading state
-          Array.from({ length: 5 }).map((_, i) => (
-            <div key={`shimmer-${i}`} className="rich-article-card" style={{ height: "300px", background: "#f9f9f9", animation: "pulse 1.5s infinite" }} />
-          ))
+          <div style={{gridColumn:'1 / -1',minHeight:240,display:'grid',placeItems:'center',background:'white'}}><Spinner /></div>
         ) : items.length === 0 ? (
           <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '3rem 1rem', color: 'var(--text-muted, #888)' }}>
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ marginBottom: '16px', opacity: 0.5 }}>

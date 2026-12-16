@@ -26,10 +26,14 @@ jobs:
         run: bun install
 
       - name: Verify Press Accounts and advertisement regressions
-        run: bunx vitest run server/auth/accounts.test.ts src/lib/openRocketsPromos.test.ts src/lib/pressCommercialAds.test.ts src/components/home/RichHomeShelf.test.tsx src/lib/pressAssetUrl.test.ts
+        run: bunx vitest run server/auth/accounts.test.ts src/lib/openRocketsPromos.test.ts src/lib/pressCommercialAds.test.ts src/components/home/RichHomeShelf.test.tsx src/lib/pressAssetUrl.test.ts src/lib/homeBannerSlides.test.ts
 
       - name: Check backend bundle
         run: bun build server/index.ts --target=bun --packages=external --outfile /tmp/press-backend.js
+
+      - name: Download requested Press loading GIF
+        continue-on-error: true
+        run: node scripts/fetch-press-loader.mjs
 
       - name: Build Application
         run: bunx --bun vite build
