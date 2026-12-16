@@ -1,4 +1,4 @@
-name: Press recovery - authorized database availability
+name: Press recovery - verify backend and backup availability
 on:
   push:
     branches: [recovery/press-network-diagnostics]
@@ -9,10 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     steps:
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Check OCI identity and start exact matching database only if inactive
+      - name: Inspect database errors and existing backup metadata
         env:
           SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           HOST: ${{ secrets.VPS_HOST }}
@@ -24,61 +21,54 @@ jobs:
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_rsa
           ssh-keyscan -T 10 -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
-          python -m pip install --disable-pip-version-check --quiet --target "$RUNNER_TEMP/press-oci-sdk" oci
-          tar -C "$RUNNER_TEMP" -czf "$RUNNER_TEMP/press-oci-sdk.tgz" press-oci-sdk
-          remote_dir="/tmp/press-oci-recovery-$GITHUB_RUN_ID"
-          ssh -o BatchMode=yes -o ConnectTimeout=15 "$USER@$HOST" "umask 077; mkdir -p '$remote_dir/sdk'"
-          scp -o BatchMode=yes "$RUNNER_TEMP/press-oci-sdk.tgz" "$USER@$HOST:$remote_dir/sdk.tgz"
-          ssh -o BatchMode=yes "$USER@$HOST" "tar -xzf '$remote_dir/sdk.tgz' -C '$remote_dir/sdk' --strip-components=1 && rm -f '$remote_dir/sdk.tgz'"
-          ssh -o BatchMode=yes -o ConnectTimeout=15 "$USER@$HOST" "RECOVERY_RUN_ID=$GITHUB_RUN_ID bash -s" <<'REMOTE'
+          ssh -o BatchMode=yes -o ConnectTimeout=15 "$USER@$HOST" 'bash -s' <<'REMOTE'
           set +x
           cd ~/press.openrockets.com || exit 1
           echo "=== Application revision ==="
           git rev-parse --short HEAD
-          echo "=== Existing environment file ==="
-          if [ -r .env ]; then echo 'Environment file present'; else echo 'Environment file unavailable'; fi
-          echo "=== Authorized OCI instance principal recovery ==="
-          metadata=$(curl -fsS --max-time 5 -H 'Authorization: Bearer Oracle' http://169.254.169.254/opc/v2/instance/ 2>/dev/null || true)
-          compartment=$(printf '%s' "$metadata" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("compartmentId",""))' 2>/dev/null || true)
-          tmp=/tmp/press-oci-recovery-$RECOVERY_RUN_ID
-          trap 'rm -rf "$tmp"' EXIT
-          if [ -n "$compartment" ] && [ -d "$tmp/sdk" ]; then
-            OCI_COMPARTMENT="$compartment" PYTHONPATH="$tmp/sdk" timeout 70 python3 - <<'PY'
-          import os, oci
-          try:
-              signer = oci.auth.signers.InstancePrincipalsSecurityTokenSigner()
-              client = oci.mysql.DbSystemClient(config={}, signer=signer, timeout=(5,15), retry_strategy=oci.retry.NoneRetryStrategy())
-              systems = oci.pagination.list_call_get_all_results(client.list_db_systems, os.environ["OCI_COMPARTMENT"]).data
-              print("OCI authorized lookup succeeded; systems:",len(systems))
-              matches = []
-              for summary in systems:
-                  endpoints = getattr(summary,"endpoints",None) or []
-                  match = any(getattr(e,"ip_address",None)=="10.0.0.213" for e in endpoints) or getattr(summary,"ip_address",None)=="10.0.0.213"
-                  if match: matches.append(summary)
-                  print("DB lifecycle:",summary.lifecycle_state,"exact IP match:",match)
-              if len(matches)==1:
-                  db=client.get_db_system(matches[0].id).data
-                  print("Matched DB lifecycle:",db.lifecycle_state)
-                  if db.lifecycle_state=="INACTIVE":
-                      response=client.start_db_system(db.id)
-                      print("Authorized start of existing DB accepted:",response.status)
-                  else:
-                      print("No start attempted: database not INACTIVE")
-              else:
-                  print("No unique matching database; no changes")
-          except oci.exceptions.ServiceError as exc:
-              print("OCI management request failed:",exc.status,exc.code)
-          except Exception as exc:
-              print("OCI instance principal unavailable:",type(exc).__name__)
-          PY
-          else
-            echo 'Instance metadata or temporary SDK unavailable'
-          fi
-          echo "=== Database network recheck ==="
-          if timeout 6 bash -c 'true < /dev/tcp/10.0.0.213/3306' 2>/dev/null; then echo 'Database TCP reachable'; else echo 'Database TCP unreachable'; fi
           echo "=== Public API checks ==="
           for path in '/api/health' '/api/publications?limit=1'; do
             printf '%s: ' "$path"
             curl -sS --max-time 12 -o /dev/null -w '%{http_code}\n' "https://press.openrockets.com$path" || true
           done
+          echo "=== Current application error codes (no log contents or credentials printed) ==="
+          python3 - <<'PY'
+          from pathlib import Path
+          from collections import Counter
+          import re
+          paths=[Path('logs/err.log'),Path.home()/'.pm2/logs/orp-api-error.log']
+          for path in paths:
+              if not path.is_file(): continue
+              with path.open('rb') as fp:
+                  fp.seek(max(0,path.stat().st_size-200000))
+                  data=fp.read().decode('utf-8','replace')
+              codes=re.findall(r'\b(?:EHOSTUNREACH|ECONNREFUSED|ETIMEDOUT|ENETUNREACH|ECONNRESET|ER_ACCESS_DENIED_ERROR|ER_BAD_DB_ERROR|ER_NO_SUCH_TABLE|PROTOCOL_CONNECTION_LOST)\b',data)
+              print('Recent error code counts:',dict(Counter(codes)))
+              print('Most recent recognized error:',codes[-1] if codes else 'none')
+          PY
+          echo "=== Existing storage backup metadata only ==="
+          export PATH="$HOME/.bun/bin:/usr/local/bin:$PATH"
+          timeout 70 bun --env-file=.env -e '
+            import {S3Client,ListObjectsV2Command} from "@aws-sdk/client-s3";
+            const e=process.env;
+            const client=new S3Client({endpoint:e.S3_ENDPOINT,region:e.S3_REGION||"us-east-1",forcePathStyle:true,credentials:{accessKeyId:e.S3_ACCESS_KEY_ID,secretAccessKey:e.S3_SECRET_ACCESS_KEY},maxAttempts:1});
+            let next, scanned=0, pages=0, candidates=[];
+            try {
+              do {
+                const r=await client.send(new ListObjectsV2Command({Bucket:e.S3_BUCKET_NAME,MaxKeys:1000,ContinuationToken:next}));
+                pages++;
+                for(const x of r.Contents||[]){
+                  scanned++;
+                  if(/(?:\.sql(?:\.(?:gz|zip|bz2|xz|zst))?$|\.dump(?:\.gz)?$|(?:^|\/)(?:database[-_]?backups?|db[-_]?backups?|backups?|mysqldump)(?:\/|[-_\.]))/i.test(x.Key||"")) {
+                    candidates.push({size:x.Size,modified:x.LastModified});
+                  }
+                }
+                next=r.IsTruncated?r.NextContinuationToken:undefined;
+              } while(next && pages<30);
+              console.log("Storage object count scanned:",scanned,"listing complete:",!next);
+              console.log("Possible database backup objects:",candidates.length);
+              console.log("Candidate metadata:",JSON.stringify(candidates.slice(0,10)));
+            } catch(err){console.log("Backup inventory error:",err.name,err.$metadata?.httpStatusCode||"")}
+            finally{client.destroy()}
+          ' 2>/dev/null || true
           REMOTE
