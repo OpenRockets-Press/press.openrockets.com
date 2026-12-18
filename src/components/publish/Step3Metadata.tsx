@@ -1,3 +1,4 @@
+import { LicenseMark } from "@/components/ui/LicenseMark";
 import React, { useState } from 'react';
 import type { WizardState } from './PublishWizard';
 
@@ -154,6 +155,7 @@ export const Step3Metadata: React.FC<Props> = ({ state, setState }) => {
           <option value="ORP_HUMMINGBIRD">Open Rockets Hummingbird</option>
           <option value="CC_BY_NC_ND">Creative Commons (Non-derivative, No Commercial)</option>
         </select>
+        <div className="press-license-selection-preview"><LicenseMark license={state.license} variant="badge" link={false} /></div>
       </div>
     </div>
   );

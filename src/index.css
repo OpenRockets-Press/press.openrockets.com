@@ -6100,8 +6100,8 @@ button.ad-attribution-why:hover {
 .press-sponsor-logos a { display:flex; align-items:center; justify-content:center; text-decoration:none; }
 .press-sponsor-logos a:focus-visible { outline:2px solid #1675be; outline-offset:2px; }
 .press-sponsor-logos img { display:block; object-fit:contain; width:auto; border:0; box-shadow:none; }
-.press-sponsor-logos .press-sponsor-leafcloud { height:32px; }
-.press-sponsor-logos .press-sponsor-fastmail { height:24px; }
+.press-sponsor-logos .press-sponsor-leafcloud { height:30px; }
+.press-sponsor-logos .press-sponsor-fastmail { height:17px; }
 .press-sponsor-and { color:#52606b; font-size:11px; }
 .home-header .press-account-capsule.press-account-signin { background:#000; color:#fff; border-color:#000; }
 .home-header .press-account-capsule.press-account-signin:hover,
@@ -6115,16 +6115,27 @@ button.ad-attribution-why:hover {
 .press-highlight::after { content:""; position:absolute; inset:0; z-index:-1; background:#168bd3; transform:skew(-10deg); }
 .press-highlight span { color:#fff; text-shadow:0 1px 1px #154f76; }
 .press-banner-attribution { display:flex; align-items:center; flex-wrap:wrap; gap:7px 14px; color:#fff; margin-top:8px; font:500 clamp(.71rem,1.1vw,.88rem)/1.3 system-ui,sans-serif; }
-.press-banner-author,.press-banner-license { display:inline-flex; align-items:center; gap:6px; min-width:0; color:#fff; }
+.press-banner-author { display:inline-flex; align-items:center; gap:6px; min-width:0; color:#fff; }
 .press-banner-author-avatar { display:block; width:30px; height:30px; flex:0 0 30px; border-radius:50%; object-fit:cover; background:#dce7ee; border:1px solid rgba(255,255,255,.8); }
-.press-banner-license img { display:block; width:24px; height:24px; object-fit:contain; flex:0 0 24px; }
 @media(max-width:480px){
   .home-header .press-sponsor-ribbon { padding:3px 8px; column-gap:8px; font-size:11px; }
   .press-sponsor-logos { gap:6px; }
-  .press-sponsor-logos .press-sponsor-leafcloud { height:28px; }
-  .press-sponsor-logos .press-sponsor-fastmail { height:21px; }
+  .press-sponsor-logos .press-sponsor-leafcloud { height:26px; }
+  .press-sponsor-logos .press-sponsor-fastmail { height:15px; }
   .press-highlight { margin-bottom:8px; padding:5px 10px; }
   .press-banner-author-avatar { width:25px; height:25px; flex-basis:25px; }
-  .press-banner-license img { width:20px; height:20px; flex-basis:20px; }
   .press-banner-attribution { gap:5px 10px; }
 }
+
+/* Original early-web bitmap license family. All wordmarks are image assets. */
+.press-license-mark { display:inline-flex; align-items:center; max-width:100%; text-decoration:none!important; }
+.press-license-mark img { display:block; width:auto; height:30px; max-width:100%; object-fit:contain; }
+.press-license-mark:focus-visible { outline:2px solid #2563eb; outline-offset:3px; }
+.press-license-mark[data-variant="badge"] img { height:46px; }
+.press-license-mark[data-variant="icon"] img { height:32px; }
+.press-license-mark[data-license="cc"] img { height:28px; }
+.press-artifact-license { margin:22px 0; display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.license-card-left img.press-license-picker-logo { width: min(180px,100%); height:auto; max-height:none; object-fit:contain; }
+.license-card-left .press-license-mark { max-width:100%; }
+.press-maple-reference { display:flex; align-items:center; flex-wrap:wrap; gap:12px; margin-top:20px; font:13px/1.4 "DejaVu Sans",Arial,sans-serif; }
+.press-license-selection-preview {margin-top:8px;}

@@ -4,6 +4,8 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faFileAlt, faCode, faCube, faEye, faC } from '@fortawesome/free-solid-svg-icons';
 import { faPython, faJs, faRust } from '@fortawesome/free-brands-svg-icons';
 import { PDFCover } from "./PDFCover";
+import { LicenseMark } from "@/components/ui/LicenseMark";
+import { scienteenArtifactUrl } from "@/lib/publicationCanonical";
 
 export interface RichArticleCardProps {
   article: any;
@@ -64,12 +66,6 @@ const LANGUAGE_ICONS: Record<string, any> = {
   'c++': faC
 };
 
-const LICENSE_ICONS: Record<string, string> = {
-  'Kangaroo': "/brand/licences/kangarooo.png",
-  'Beaver': "/brand/licences/beaver,png.png",
-  'Hummingbird': "/brand/licences/hummingbird.png",
-  'CC': "/brand/licences/creativecommons_usethisforall.png",
-};
 
 function generateSlug(title: string, pubId: string) {
   const slug = (title || 'untitled').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
@@ -333,33 +329,7 @@ function RichArticleCardComponent({ article }: RichArticleCardProps) {
   };
 
   const rawLicense = article.license || article.metadata?.license;
-  let cleanLicense = '';
-  let iconLicense = '';
-  let licenseLink = '';
-  
-  if (rawLicense) {
-    if (rawLicense === 'ORP_HUMMINGBIRD' || rawLicense === 'ORP_EAGLE') {
-      cleanLicense = 'Hummingbird';
-      iconLicense = 'Hummingbird';
-      licenseLink = 'hummingbird';
-    } else if (rawLicense === 'ORP_BEAVER') {
-      cleanLicense = 'Beaver';
-      iconLicense = 'Beaver';
-      licenseLink = 'beaver';
-    } else if (rawLicense === 'ORP_KANGAROO') {
-      cleanLicense = 'Kangaroo';
-      iconLicense = 'Kangaroo';
-      licenseLink = 'kangaroo';
-    } else if (rawLicense === 'CC' || rawLicense?.toLowerCase() === 'cc') {
-      cleanLicense = 'CC';
-      iconLicense = 'CC';
-      licenseLink = 'https://creativecommons.org/licenses/by/4.0/';
-    } else {
-      cleanLicense = rawLicense.replace('ORP_', '').trim();
-      iconLicense = cleanLicense.charAt(0).toUpperCase() + cleanLicense.slice(1).toLowerCase();
-      licenseLink = cleanLicense.toLowerCase();
-    }
-  }
+  const canonicalUrl = scienteenArtifactUrl(article);
 
   return (
     <div className="rich-article-card" data-testid="publication-card" style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
@@ -394,21 +364,7 @@ function RichArticleCardComponent({ article }: RichArticleCardProps) {
             {TYPE_LABELS[type] || 'Artifact'}
           </button>
           
-          {cleanLicense && (
-            <a 
-              href={licenseLink.startsWith('http') ? licenseLink : `https://about.openrockets.com/docs/licenses`}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: '#007185', fontWeight: 'bold', textDecoration: 'none', backgroundColor: '#e9ecef', padding: '4px 8px', borderRadius: '6px' }}
-            >
-              <img 
-                src={LICENSE_ICONS[iconLicense] || "/brand/licences/creativecommons_usethisforall.png"} 
-                alt={`${cleanLicense} License`}
-                style={{ width: '14px', height: '14px', objectFit: 'contain' }}
-              />
-              {cleanLicense}
-            </a>
-          )}
+          <LicenseMark license={rawLicense} />
         </div>
 
         <h3 className="card-title" style={{ fontSize: "1rem", marginBottom: "4px", lineHeight: "1.2" }}>
@@ -482,9 +438,9 @@ function RichArticleCardComponent({ article }: RichArticleCardProps) {
       </div>
       
       {/* Click Overlay */}
-      {article.shortId ? (
+      {canonicalUrl ? (
         <a
-          href={`https://scienteen.com/${article.shortId}`}
+          href={canonicalUrl}
           style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 1 }}
           aria-label={`View ${article.title}`}
         />

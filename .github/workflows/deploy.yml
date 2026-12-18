@@ -26,7 +26,7 @@ jobs:
         run: bun install
 
       - name: Verify Press Accounts and advertisement regressions
-        run: bunx vitest run server/auth/accounts.test.ts src/lib/openRocketsPromos.test.ts src/lib/pressCommercialAds.test.ts src/components/home/RichHomeShelf.test.tsx src/lib/pressAssetUrl.test.ts src/lib/homeBannerSlides.test.ts src/components/home/BannerLoading.test.tsx
+        run: bunx vitest run server/auth/accounts.test.ts src/lib/openRocketsPromos.test.ts src/lib/pressCommercialAds.test.ts src/components/home/RichHomeShelf.test.tsx src/lib/pressAssetUrl.test.ts src/lib/homeBannerSlides.test.ts src/components/home/BannerLoading.test.tsx src/components/ui/LicenseMark.test.tsx src/lib/publicationCanonical.test.ts
 
       - name: Check backend bundle
         run: bun build server/index.ts --target=bun --packages=external --outfile /tmp/press-backend.js
@@ -185,6 +185,33 @@ jobs:
           throw last;
           NODE
 
+      - name: Verify Scienteen canonical artifact routing
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const origin='https://press.openrockets.com';
+          const res=await fetch(origin+'/api/publications?limit=100',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+          assert.equal(res.status,200);
+          const pubs=(await res.json()).data;
+          const scienteen=pubs.filter(p=>p.publisherId==='scienteen'&&/^[A-Za-z0-9]{7}$/.test(p.shortId));
+          assert.ok(scienteen.length,'No Scienteen publication available to verify');
+          function longPath(p){return '/artifacts/'+(p.title.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'artifact')+'-'+p.pubId;}
+          for(const p of scienteen.slice(0,5)){
+            const redirect=await fetch(origin+longPath(p),{redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(15000)});
+            assert.equal(redirect.status,308,'Expected permanent canonical redirect');
+            assert.equal(redirect.headers.get('location'),'https://scienteen.com/'+p.shortId);
+            const target=await fetch('https://scienteen.com/'+p.shortId,{redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(15000)});
+            assert.equal(target.status,200,'Scienteen mirror must still serve the short link without a loop');
+            await target.arrayBuffer();
+          }
+          const native=pubs.find(p=>p.publisherId!=='scienteen');
+          if(native){
+            const nativePage=await fetch(origin+longPath(native),{redirect:'manual',cache:'no-store',signal:AbortSignal.timeout(15000)});
+            assert.equal(nativePage.status,200,'Non-Scienteen publication must remain on Press');
+          }
+          console.log('Verified Scienteen canonical redirects:',Math.min(scienteen.length,5),'and unchanged native Press routing when present.');
+          NODE
+
       - name: Verify canonical publisher asset delivery
         run: |
           node --input-type=module <<'NODE'
@@ -217,6 +244,21 @@ jobs:
             ['/brand/licences/kangarooo.png','image/png'],
             ['/brand/sponsors/leafcloud-logo.png','image/png'],
             ['/brand/sponsors/fastmail-logo.png','image/png'],
+            ['/brand/sponsors/leafcloud-ribbon.png','image/png'],
+            ['/brand/sponsors/fastmail-ribbon.png','image/png'],
+            ['/brand/licences/retro/beaver-badge.png','image/png'],
+            ['/brand/licences/retro/beaver-label.png','image/png'],
+            ['/brand/licences/retro/beaver-icon.png','image/png'],
+            ['/brand/licences/retro/kangaroo-badge.png','image/png'],
+            ['/brand/licences/retro/kangaroo-label.png','image/png'],
+            ['/brand/licences/retro/kangaroo-icon.png','image/png'],
+            ['/brand/licences/retro/hummingbird-badge.png','image/png'],
+            ['/brand/licences/retro/hummingbird-label.png','image/png'],
+            ['/brand/licences/retro/hummingbird-icon.png','image/png'],
+            ['/brand/licences/retro/maple-badge.png','image/png'],
+            ['/brand/licences/retro/maple-label.png','image/png'],
+            ['/brand/licences/retro/maple-icon.png','image/png'],
+            ['/brand/licences/retro/maple-favicon.png','image/png'],
             ['/brand/communities/sdg-3.png','image/png'],
             ['/brand/ad-info-icon.png','image/png'],
             ['/paper_clip_3d.png','image/png'],

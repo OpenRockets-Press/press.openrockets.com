@@ -439,11 +439,7 @@ export function CodeViewerBox({ initialFiles, licenseName, licenseIcon, licenseL
         gap: '16px'
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          {licenseIcon && (
-            <img src={licenseIcon} alt={licenseName} style={{ height: '16px', objectFit: 'contain' }} />
-          )}
-          {licenseName}
-          <a href={licenseLink || "/licenses"} target="_blank" rel="noreferrer" style={{ textDecoration: 'underline', color: '#000', marginLeft: '4px' }}>License Information</a>
+          {licenseIcon && licenseLink ? <a className="press-license-mark" href={licenseLink} target="_blank" rel="noopener noreferrer"><img src={licenseIcon} alt={licenseName} style={{ height: '24px', objectFit: 'contain' }} /></a> : <span>{licenseName}</span>}
         </div>
         <div style={{ flex: 1 }}></div>
         {activeNode && !activeNode.isArchive && (

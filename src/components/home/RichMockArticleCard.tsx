@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ArtifactType, LicenseType, ProgrammingLanguage } from "@/lib/mockArticles";
+import { ArtifactType, ProgrammingLanguage } from "@/lib/mockArticles";
+import { LicenseMark } from "@/components/ui/LicenseMark";
 import type { MockArticle } from "@/lib/mockArticles";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faFileAlt, faCode, faCube, faImage, faOtter, faDove, faPaw, faScaleBalanced, faC } from '@fortawesome/free-solid-svg-icons';
@@ -30,12 +31,6 @@ const CODE_BGS: Record<string, string> = {
   'Gray': '#E0E0E0'
 };
 
-const LICENSE_ICONS: Record<string, string> = {
-  [LicenseType.Kangaroo]: "/brand/licences/kangarooo.png",
-  [LicenseType.Beaver]: "/brand/licences/beaver,png.png",
-  [LicenseType.Hummingbird]: "/brand/licences/hummingbird.png",
-  [LicenseType.CC]: "/brand/licences/creativecommons_usethisforall.png",
-};
 
 const LANGUAGE_COLORS: Record<string, string> = {
   [ProgrammingLanguage.Python]: "#3776AB",
@@ -125,19 +120,7 @@ function RichMockArticleCardComponent({ article }: RichMockArticleCardProps) {
       {renderPreview()}
       
       <div className="rich-article-content" style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-        {type === ArtifactType.Software && article.metadata?.license && (
-          <Link 
-            to={`/licenses/${encodeURIComponent(article.metadata.license.toLowerCase())}`}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: '#007185', fontWeight: 'bold', textDecoration: 'none', marginBottom: '8px' }}
-          >
-            <img 
-              src={LICENSE_ICONS[article.metadata.license as LicenseType] || "/brand/licences/creativecommons_usethisforall.png"} 
-              alt={`${article.metadata.license} License`}
-              style={{ width: '16px', height: '16px', objectFit: 'contain' }}
-            />
-            {article.metadata.license} License
-          </Link>
-        )}
+        {type === ArtifactType.Software && article.metadata?.license && <LicenseMark license={article.metadata.license} />}
 
         <h3 className="card-title" style={{ fontSize: "1rem", marginBottom: "4px", lineHeight: "1.2" }}>
           {article.title}

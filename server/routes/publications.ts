@@ -83,6 +83,7 @@ publicationsRouter.get('/', zValidator('query', getListQuerySchema), async (c) =
       extraFiles: publications.extraFiles,
       threejsModelKey: publications.threejsModelKey,
       shortId: publications.shortId,
+      publisherId: publications.publisherId,
       tags: publications.tags,
       submittedAt: publications.submittedAt,
       publishedAt: publications.publishedAt,

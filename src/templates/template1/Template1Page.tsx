@@ -1,3 +1,6 @@
+import { licenseBrand } from "@/lib/licenseBrand";
+import { LicenseMark } from "@/components/ui/LicenseMark";
+import { scienteenArtifactUrl } from "@/lib/publicationCanonical";
 import { pressAssetUrl, publicationAvatarUrl } from "@/lib/pressAssetUrl";
 import { Template1Header } from "./Template1Header";
 import { Template1Footer } from "./Template1Footer";
@@ -71,20 +74,10 @@ export function Template1Page({ data }: { data?: any }) {
   const fileStorageKey = data?.fileStorageKey;
   const extraFiles = data?.extraFiles ? (typeof data.extraFiles === 'string' ? JSON.parse(data.extraFiles) : data.extraFiles) : [];
   
-  const getLicenseDetails = (licenseKey) => {
-    switch (licenseKey) {
-      case 'ORP_HUMMINGBIRD':
-        return { name: 'OpenRockets® Hummingbird', icon: pressAssetUrl("/brand/licences/hummingbird.png"), link: 'https://press.openrockets.com/licenses/hummingbird' };
-      case 'ORP_KANGAROO':
-        return { name: 'OpenRockets® Kangaroo', icon: pressAssetUrl("/brand/licences/kangarooo.png"), link: 'https://press.openrockets.com/licenses/kangaroo' };
-      case 'CC':
-        return { name: 'Creative Commons®', icon: pressAssetUrl("/brand/licences/creativecommons_usethisforall.png"), link: 'https://creativecommons.org/licenses/by/4.0/' };
-      case 'ORP_BEAVER':
-      default:
-        return { name: 'OpenRockets® Beaver', icon: pressAssetUrl("/brand/licences/beaver,png.png"), link: 'https://press.openrockets.com/licenses/beaver' };
-    }
-  };
-  const { name: lName, icon: lIcon, link: lLink } = getLicenseDetails(data?.license || 'ORP_BEAVER');
+  const license = licenseBrand(data?.license);
+  const lName=license?.name || 'License not specified';
+  const lIcon=license?.src;
+  const lLink=license?.href;
 
   const publishDate = data?.submittedAt 
     ? new Date(data.submittedAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) 
@@ -331,7 +324,7 @@ export function Template1Page({ data }: { data?: any }) {
   };
 
   const handleCopyLink = () => {
-    const linkToCopy = data?.shortId ? `https://scienteen.com/${data.shortId}` : window.location.href;
+    const linkToCopy = scienteenArtifactUrl(data) || window.location.href;
     navigator.clipboard.writeText(linkToCopy);
     setLinkCopied(true);
     setTimeout(() => setLinkCopied(false), 2000);
@@ -739,6 +732,8 @@ export function Template1Page({ data }: { data?: any }) {
             )}
           </div>
           )}
+
+          {license && <div className="press-artifact-license"><LicenseMark license={data?.license} variant="badge" /></div>}
 
           {/* Bibliography Section - NOT translatable */}
           <div translate="no" className="notranslate no-print" style={{ 

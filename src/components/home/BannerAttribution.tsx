@@ -3,12 +3,6 @@ import { getSessionUser, subscribeSession, fallbackAvatar } from "@/lib/authStor
 import { pressAssetUrl, publicationAvatarUrl } from "@/lib/pressAssetUrl";
 import type { FeaturedPhoto } from "@/lib/homeBannerSlides";
 
-const licenses: Record<string, { name: string; icon: string }> = {
-  ORP_BEAVER: { name: "Beaver", icon: "/brand/licences/beaver,png.png" },
-  ORP_EAGLE: { name: "Hummingbird", icon: "/brand/licences/hummingbird.png" },
-  ORP_HUMMINGBIRD: { name: "Hummingbird", icon: "/brand/licences/hummingbird.png" },
-  ORP_KANGAROO: { name: "Kangaroo", icon: "/brand/licences/kangarooo.png" },
-};
 
 // Stable seed without sending the author's name, email or account ID to DiceBear.
 function diceBearAvatar(author: string): string {
@@ -23,7 +17,6 @@ export function BannerAttribution({ photo }: { photo: FeaturedPhoto }) {
   const fallback = diceBearAvatar(photo.authorId || name);
   const authorSessionAvatar = photo.authorId && photo.authorId === session?.userId ? session.avatarUrl : undefined;
   const primary = publicationAvatarUrl(photo.authorAvatar) || publicationAvatarUrl(authorSessionAvatar) || fallback;
-  const license = typeof photo.license === "string" ? licenses[photo.license] : undefined;
   const localFallback = pressAssetUrl(fallbackAvatar);
   return (
     <div className="press-banner-attribution">
@@ -36,10 +29,6 @@ export function BannerAttribution({ photo }: { photo: FeaturedPhoto }) {
           }} />
         <span>By {name}</span>
       </span>
-      {license && <span className="press-banner-license" aria-label={"OpenRockets " + license.name + " License"}>
-        <img src={pressAssetUrl(license.icon)} alt="" onError={event=>{event.currentTarget.style.display="none";}} />
-        <span>OpenRockets {license.name} License</span>
-      </span>}
     </div>
   );
 }

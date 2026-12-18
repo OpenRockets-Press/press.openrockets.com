@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { BASE_TYPES } from "./TypeSelectorScreen";
 import { clsx } from "clsx";
+import { licenseBrand } from "@/lib/licenseBrand";
+import { LicenseMark } from "@/components/ui/LicenseMark";
 
 interface LicenseDef {
   id: string;
@@ -170,8 +172,7 @@ export function LicenseScreen() {
               onClick={() => handleSelect(lic.id, isDisabled)}
             >
               <div className="license-card-left">
-                <img src={lic.logo} alt={lic.title} />
-                <h3>{lic.title}</h3>
+                {lic.isOpenRockets ? <img className="press-license-picker-logo" src={licenseBrand(lic.id,"badge")?.src} alt={lic.title} /> : <><img src={lic.logo} alt={lic.title} /><h3>{lic.title}</h3></>}
                 <div style={{ marginTop: "1rem", display: "flex", alignItems: "center", gap: "8px", fontFamily: "Ubuntu, sans-serif", fontSize: "0.9rem", color: isSelected ? "#008a3c" : "#666" }}>
                   <div style={{ 
                     width: "16px", 
@@ -259,6 +260,7 @@ export function LicenseScreen() {
         })}
       </div>
 
+      <div className="press-maple-reference"><LicenseMark license="MAPLE" variant="badge" /><span>Explore the MAPLE research project.</span></div>
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '3rem', borderTop: '1px solid #eaeaea', paddingTop: '1.5rem' }}>
         <button 
           onClick={() => window.location.hash = "#type-selector"}

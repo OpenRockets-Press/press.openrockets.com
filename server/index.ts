@@ -19,7 +19,8 @@ import { logger } from 'hono/logger';
 import { secureHeaders } from 'hono/secure-headers';
 import { db } from './db';
 import { users, publications } from './db/schema';
-import { eq } from 'drizzle-orm';
+import { eq, and } from 'drizzle-orm';
+import { pressArtifactRedirect, publicationIdFromSlug } from '../src/lib/publicationCanonical';
 import { s3Client, uploadToStorage, BUCKET_NAME } from './storage/s3';
 
 export const app = new Hono();
@@ -161,6 +162,21 @@ app.onError((err, c) => {
       ...(isDev && { stack: err.stack }),
     }
   }, statusCode);
+});
+
+// Direct Press artifact URLs have one publisher-specific canonical destination.
+app.get('/artifacts/:titleSlug', async (c,next) => {
+  const hostname=new URL(c.req.url).hostname;
+  const id=publicationIdFromSlug(c.req.param('titleSlug'));
+  if(hostname==='press.openrockets.com'&&id) {
+    try {
+      const [publication]=await db.select({publisherId:publications.publisherId,shortId:publications.shortId,status:publications.status})
+        .from(publications).where(and(eq(publications.pubId,id),eq(publications.status,'published'))).limit(1);
+      const target=pressArtifactRedirect(hostname,publication);
+      if(target){c.header('Cache-Control','no-store'); return c.redirect(target,308);}
+    } catch(error){console.error('Canonical artifact lookup failed', error);}
+  }
+  await next();
 });
 
 // Serve static assets from dist in production

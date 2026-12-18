@@ -3,6 +3,7 @@ import { useParams } from "@tanstack/react-router";
 import { Template1Page } from "@/templates/template1/Template1Page";
 import { Spinner } from "@/components/ui/Spinner";
 import { getApiBaseUrl } from "@/lib/api";
+import { pressArtifactRedirect } from "@/lib/publicationCanonical";
 
 export function ArtifactShortlinkPage() {
   const { shortId } = useParams({ strict: false }) as any;
@@ -32,6 +33,8 @@ export function ArtifactShortlinkPage() {
           throw new Error(result.error?.message || "Failed to load artifact");
         }
         
+        const canonical=pressArtifactRedirect(window.location.hostname,result.data);
+        if(canonical){window.location.replace(canonical+window.location.hash);return;}
         setData(result.data);
       } catch (err: any) {
         setError(err.message);

@@ -75,7 +75,7 @@ describe('Archive-only home slideshow',()=>{
 });
 
 describe('Archive highlights and sponsor ribbon',()=>{
- it('uses the actual license and supplied avatar, falling back to DiceBear for broken portraits',async()=>{
+ it('keeps only the author and portrait in the slideshow, without a license beside the byline',async()=>{
    mockFeed([{...archivePhoto('top',100),authorName:'Researcher',authorId:'author-1',authorAvatar:'https://example.com/portrait.png',license:'ORP_EAGLE'}]);
    const {container}=render(<HomeBanner/>);
    await act(async()=>{});
@@ -83,7 +83,7 @@ describe('Archive highlights and sponsor ribbon',()=>{
    expect(screen.getByText('HIGHLIGHT')).toBeInTheDocument();
    expect(screen.queryByText('From the archive')).toBeNull();
    expect(screen.getByText('By Researcher')).toBeInTheDocument();
-   expect(screen.getByText('OpenRockets Hummingbird License')).toBeInTheDocument();
+   expect(screen.queryByText(/Hummingbird License/)).toBeNull();
    const image=container.querySelector('.press-banner-author-avatar')!;
    expect(image.getAttribute('src')).toBe('https://example.com/portrait.png');
    fireEvent.error(image);
@@ -91,13 +91,13 @@ describe('Archive highlights and sponsor ribbon',()=>{
    fireEvent.error(image);
    expect(image.getAttribute('src')).toContain('/brand/account-avatar.svg');
  });
- it('uses a deterministic avatar for missing portraits and the recorded Beaver license',async()=>{
+ it('uses a deterministic avatar for missing portraits and omits the license',async()=>{
    mockFeed([{...archivePhoto('top',100),authorName:'Researcher',authorId:'author-1',license:'ORP_BEAVER'}]);
    const {container}=render(<HomeBanner/>);
    await act(async()=>{});
    fireEvent.load(screen.getByAltText('Photo top'));
    expect(container.querySelector('.press-banner-author-avatar')?.getAttribute('src')).toContain('api.dicebear.com');
-   expect(screen.getByText('OpenRockets Beaver License')).toBeInTheDocument();
+   expect(screen.queryByText(/Beaver License/)).toBeNull();
  });
  it('only uses the signed-in picture for the matching author',async()=>{
    setSessionUser({userId:'author-1',displayName:'Researcher',email:'user@example.com',role:'contributor',accountStatus:'active',consentTier:'general',avatarUrl:'https://example.com/own.png'});
@@ -107,14 +107,14 @@ describe('Archive highlights and sponsor ribbon',()=>{
    await act(async()=>{});
    fireEvent.load(screen.getByAltText('Photo one'));
    expect(container.querySelector('.press-banner-author-avatar')?.getAttribute('src')).toBe('https://example.com/own.png');
-   expect(screen.getByText('OpenRockets Kangaroo License')).toBeInTheDocument();
+   expect(screen.queryByText(/Kangaroo License/)).toBeNull();
    act(()=>vi.advanceTimersByTime(4000));
    fireEvent.load(screen.getByAltText('Photo two'));
    expect(container.querySelector('.press-banner-author-avatar')?.getAttribute('src')).toContain('api.dicebear.com');
  });
  it('renders the two original sponsors in their own ribbon',()=>{
    render(<SponsorRibbon/>);
-   expect(screen.getByText('OpenRockets is proudly sponsored by')).toBeInTheDocument();
+   expect(screen.getByText('Proudly sponsored by')).toBeInTheDocument();
    expect(screen.getByRole('link',{name:'Leafcloud'})).toHaveAttribute('href','https://leaf.cloud/');
    expect(screen.getByRole('link',{name:'Fastmail'})).toHaveAttribute('href','https://www.fastmail.com/');
  });
