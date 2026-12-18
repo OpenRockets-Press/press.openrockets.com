@@ -41,6 +41,18 @@ jobs:
             const match=String(x?.sqlMessage||'').match(/Unknown column '([A-Za-z0-9_.]+)'/i);
             if(match) console.log('Missing column:',match[1]);
           }
+          import fs from 'node:fs';
+          import net from 'node:net';
+          import mysql from 'mysql2/promise';
+          const value=process.env.DATABASE_URL;
+          let uri;
+          try { uri=new URL(value||''); console.log('Database URL parsed: true'); console.log('Database configured for loopback:', ['127.0.0.1','localhost','[::1]'].includes(uri.hostname)); console.log('Database port:', uri.port||'3306'); } catch { console.log('Database URL parsed: false'); }
+          async function probeNetwork(host,port) {return new Promise(resolve=>{const s=net.createConnection({host,port}); s.setTimeout(2500);s.on('connect',()=>{s.destroy();resolve('OPEN');});s.on('error',e=>{s.destroy();resolve(e.code||'ERROR');});s.on('timeout',()=>{s.destroy();resolve('TIMEOUT');});});}
+          console.log('Local MySQL 127.0.0.1:3306:',await probeNetwork('127.0.0.1',3306));
+          console.log('Local MySQL ::1:3306:',await probeNetwork('::1',3306));
+          const socket=['/run/mysqld/mysqld.sock','/var/run/mysqld/mysqld.sock','/tmp/mysql.sock'].find(p=>fs.existsSync(p));
+          console.log('Local MySQL socket exists:',Boolean(socket));
+          if(socket && uri) {let conn;try {conn=await mysql.createConnection({socketPath:socket,user:decodeURIComponent(uri.username),password:decodeURIComponent(uri.password),database:decodeURIComponent(uri.pathname.slice(1)),connectTimeout:3000});const [rows]=await conn.query("SELECT COUNT(*) AS count FROM publications WHERE status = 'published'");console.log('Socket authentication: OK');console.log('Published records through socket:',Number(rows[0].count));}catch(e){console.log('Socket authentication/query: FAILED');summarize(e);}finally{if(conn) await conn.end();}}
           async function check(name, work) {try {const r=await work(); console.log(name+': OK');return r;}catch(e){console.log(name+': FAILED');summarize(e);return null;}}
           await check('Database connectivity',()=>db.execute(sql`SELECT 1`));
           const counts=await check('Publications count query',()=>db.select({count:sql`count(*)`}).from(publications).where(eq(publications.status,'published')));
