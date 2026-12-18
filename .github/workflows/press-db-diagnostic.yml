@@ -56,6 +56,21 @@ jobs:
           const value=process.env.DATABASE_URL;
           let uri;
           try { uri=new URL(value||''); console.log('Database URL parsed: true'); console.log('Database configured for loopback:', ['127.0.0.1','localhost','[::1]'].includes(uri.hostname)); console.log('Database port:', uri.port||'3306'); console.log('Configured username matches Press default:',decodeURIComponent(uri.username)==='orp_user'); console.log('Configured DB name matches Press default:',decodeURIComponent(uri.pathname.slice(1))==='orp_db'); } catch { console.log('Database URL parsed: false'); }
+          import {spawnSync} from 'node:child_process';
+          if(uri){
+            const host=uri.hostname;
+            const isPrivate=/^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)/.test(host);
+            console.log('Configured DB host category:',isPrivate?'private IPv4':net.isIP(host)?'other IP':host.endsWith('oraclecloud.com')?'Oracle Cloud DNS':'other DNS');
+            const name=decodeURIComponent(uri.pathname.slice(1));
+            if(/^[A-Za-z0-9_]+$/.test(name)) {
+              const read=(q)=>{let p=spawnSync('sudo',['-n','mysql','--batch','--skip-column-names','-e',q],{encoding:'utf-8'});return p.status===0?p.stdout.trim():'unavailable';};
+              console.log('Local configured schema exists:',read("SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='"+name+"'"));
+              const tables=read("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='"+name+"' AND TABLE_NAME='publications'");
+              console.log('Local configured publication table exists:',tables);
+              if(tables==='1'){console.log('Local configured published records:',read('SELECT COUNT(*) FROM `'+name+'`.publications WHERE status=\'published\''));}
+              console.log('Local schemas containing publication tables:',read("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_NAME='publications'"));
+            }
+          }
           async function probeNetwork(host,port) {return new Promise(resolve=>{const s=net.createConnection({host,port}); s.setTimeout(2500);s.on('connect',()=>{s.destroy();resolve('OPEN');});s.on('error',e=>{s.destroy();resolve(e.code||'ERROR');});s.on('timeout',()=>{s.destroy();resolve('TIMEOUT');});});}
           console.log('Local MySQL 127.0.0.1:3306:',await probeNetwork('127.0.0.1',3306));
           console.log('Local MySQL ::1:3306:',await probeNetwork('::1',3306));
