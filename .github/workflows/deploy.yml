@@ -26,10 +26,14 @@ jobs:
         run: bun install
 
       - name: Verify Press Accounts and advertisement regressions
-        run: bunx vitest run server/auth/accounts.test.ts src/lib/openRocketsPromos.test.ts src/lib/pressCommercialAds.test.ts src/components/home/RichHomeShelf.test.tsx src/lib/pressAssetUrl.test.ts
+        run: bunx vitest run server/auth/accounts.test.ts src/lib/openRocketsPromos.test.ts src/lib/pressCommercialAds.test.ts src/components/home/RichHomeShelf.test.tsx src/lib/pressAssetUrl.test.ts src/lib/homeBannerSlides.test.ts src/components/home/BannerLoading.test.tsx
 
       - name: Check backend bundle
         run: bun build server/index.ts --target=bun --packages=external --outfile /tmp/press-backend.js
+
+      - name: Download requested Press loading GIF
+        continue-on-error: true
+        run: node scripts/fetch-press-loader.mjs
 
       - name: Build Application
         run: bunx --bun vite build
@@ -62,6 +66,7 @@ jobs:
           ssh $USER@$HOST "
             cd ~/press.openrockets.com
             git fetch origin main
+            git diff --name-only HEAD origin/main -- server/db/schema.ts drizzle/ > /tmp/press-schema-changes.txt
             git reset --hard origin/main || true
             git clean -fd || true
           "
@@ -78,7 +83,9 @@ jobs:
             export PATH=\"\$HOME/.bun/bin:/usr/local/bin:\$PATH\"
             cd ~/press.openrockets.com
             bun install --production
-            bun x drizzle-kit push || echo 'Drizzle push failed or not needed'
+            if [ -s /tmp/press-schema-changes.txt ]; then
+              bun x drizzle-kit push || exit 1
+            fi
             
             # Restart using ecosystem.config.cjs to guarantee correct PM2 environment and cwd
             BUN_PATH=\$(which bun || echo \"\$HOME/.bun/bin/bun\")
@@ -122,6 +129,33 @@ jobs:
           throw last;
           NODE
 
+
+      - name: Verify published article feed
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const origin='https://press.openrockets.com';
+          let last;
+          for(let attempt=0;attempt<3;attempt++){
+            try {
+              const response=await fetch(origin+'/api/publications?limit=1',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+              assert.equal(response.status,200,'Article API HTTP status');
+              const feed=await response.json();
+              assert.ok(Array.isArray(feed.data),'Expected publication data');
+              assert.ok(feed.data.length>0,'Existing published archive unexpectedly empty');
+              console.log('Verified published article feed; total records:',feed.meta?.totalRecords);
+              const photos=await fetch(origin+'/api/publications/featured-images',{cache:'no-store',signal:AbortSignal.timeout(15000)});
+              assert.equal(photos.status,200,'Featured images API HTTP status');
+              assert.ok(Array.isArray((await photos.json()).data),'Expected featured image data');
+              process.exit(0);
+            } catch(error) {
+              last=error;
+              console.error('Article feed check failed:',error.message);
+              if(attempt<2)await new Promise(resolve=>setTimeout(resolve,3000));
+            }
+          }
+          throw last;
+          NODE
 
       - name: Verify canonical publisher asset delivery
         run: |
