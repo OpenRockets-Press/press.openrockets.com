@@ -6,7 +6,7 @@ export function SponsorRibbon() {
       <span>Proudly sponsored by</span>
       <div className="press-sponsor-logos">
         <a href="https://leaf.cloud/" target="_blank" rel="noopener noreferrer">
-          <img className="press-sponsor-leafcloud" src={pressAssetUrl("/brand/sponsors/leafcloud-ribbon.png")} alt="Leafcloud" />
+          <img className="press-sponsor-leafcloud" src={pressAssetUrl("/brand/sponsors/leafcloud-ribbon.svg")} alt="Leafcloud" />
         </a>
         <span className="press-sponsor-and">and</span>
         <a href="https://www.fastmail.com/" target="_blank" rel="noopener noreferrer">
