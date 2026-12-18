@@ -146,7 +146,31 @@ jobs:
               console.log('Verified published article feed; total records:',feed.meta?.totalRecords);
               const photos=await fetch(origin+'/api/publications/featured-images',{cache:'no-store',signal:AbortSignal.timeout(15000)});
               assert.equal(photos.status,200,'Featured images API HTTP status');
-              assert.ok(Array.isArray((await photos.json()).data),'Expected featured image data');
+              const featured=(await photos.json()).data;
+              assert.ok(Array.isArray(featured),'Expected featured image data');
+              console.log('Featured published photographs:',featured.length);
+              if(featured.length){
+                const checks=await Promise.all(featured.map(async photo=>{
+                  try{
+                    assert.equal(photo.status,'published');
+                    const imagePath='/api/storage/fetch/'+photo.imageKey.split('/').map(encodeURIComponent).join('/');
+                    const image=await fetch(origin+imagePath,{cache:'no-store',signal:AbortSignal.timeout(15000)});
+                    const reader=image.body?.getReader();
+                    let bytes=Buffer.alloc(0);
+                    try{
+                      while(reader&&bytes.length<16){
+                        const chunk=await reader.read();
+                        if(chunk.done)break;
+                        bytes=Buffer.concat([bytes,Buffer.from(chunk.value)]);
+                      }
+                    }finally{await reader?.cancel().catch(()=>{});}
+                    const signature=bytes.toString('ascii',0,16);
+                    return image.ok&&(bytes[0]===0xff&&bytes[1]===0xd8||bytes.subarray(0,4).equals(Buffer.from([0x89,0x50,0x4e,0x47]))||signature.startsWith('RIFF')&&signature.slice(8,12)==='WEBP'||signature.startsWith('BM')||signature.slice(4,8)==='ftyp');
+                  }catch{return false;}
+                }));
+                assert.ok(checks.some(Boolean),'No featured archive photograph could be delivered');
+                console.log('Verified deliverable archive photographs:',checks.filter(Boolean).length,'of',featured.length);
+              }
               process.exit(0);
             } catch(error) {
               last=error;
