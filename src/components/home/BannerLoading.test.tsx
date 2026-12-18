@@ -3,13 +3,15 @@ import {render,screen,cleanup,act,fireEvent} from '@testing-library/react';
 import {Spinner} from '@/components/ui/Spinner';
 import {BannerLoading} from './BannerLoading';
 import {HomeBanner} from './HomeBanner';
+import {SponsorRibbon} from './SponsorRibbon';
+import {setSessionUser,clearSessionUser} from '@/lib/authStore';
 import {RichHomeShelf} from './RichHomeShelf';
 import {vi} from 'vitest';
 vi.mock('@/lib/api',()=>({getApiBaseUrl:()=>''}));
 vi.mock('@tanstack/react-router',()=>({Link:({children}:any)=><a>{children}</a>,useNavigate:()=>vi.fn()}));
 vi.mock('@/components/home/RichArticleCard',()=>({RichArticleCard:()=>null}));
 vi.mock('@/components/home/OpenRocketsPromo',()=>({OpenRocketsPromo:()=>null}));
-afterEach(()=>{cleanup();vi.useRealTimers();vi.unstubAllGlobals()});
+afterEach(()=>{cleanup();clearSessionUser();vi.useRealTimers();vi.unstubAllGlobals()});
 describe('Slideshow-only GIF',()=>{
  it('keeps the shared SVG spinner intact',()=>{
    const {container}=render(<Spinner />);
@@ -69,5 +71,51 @@ describe('Archive-only home slideshow',()=>{
    mockFeed([]);
    await act(async()=>{render(<HomeBanner/>)});
    expect(screen.queryByTestId('home-banner')).toBeNull();
+ });
+});
+
+describe('Archive highlights and sponsor ribbon',()=>{
+ it('uses the actual license and supplied avatar, falling back to DiceBear for broken portraits',async()=>{
+   mockFeed([{...archivePhoto('top',100),authorName:'Researcher',authorId:'author-1',authorAvatar:'https://example.com/portrait.png',license:'ORP_EAGLE'}]);
+   const {container}=render(<HomeBanner/>);
+   await act(async()=>{});
+   fireEvent.load(screen.getByAltText('Photo top'));
+   expect(screen.getByText('HIGHLIGHT')).toBeInTheDocument();
+   expect(screen.queryByText('From the archive')).toBeNull();
+   expect(screen.getByText('By Researcher')).toBeInTheDocument();
+   expect(screen.getByText('OpenRockets Hummingbird License')).toBeInTheDocument();
+   const image=container.querySelector('.press-banner-author-avatar')!;
+   expect(image.getAttribute('src')).toBe('https://example.com/portrait.png');
+   fireEvent.error(image);
+   expect(image.getAttribute('src')).toContain('https://api.dicebear.com/10.x/stripes/svg?seed=');
+   fireEvent.error(image);
+   expect(image.getAttribute('src')).toContain('/brand/account-avatar.svg');
+ });
+ it('uses a deterministic avatar for missing portraits and the recorded Beaver license',async()=>{
+   mockFeed([{...archivePhoto('top',100),authorName:'Researcher',authorId:'author-1',license:'ORP_BEAVER'}]);
+   const {container}=render(<HomeBanner/>);
+   await act(async()=>{});
+   fireEvent.load(screen.getByAltText('Photo top'));
+   expect(container.querySelector('.press-banner-author-avatar')?.getAttribute('src')).toContain('api.dicebear.com');
+   expect(screen.getByText('OpenRockets Beaver License')).toBeInTheDocument();
+ });
+ it('only uses the signed-in picture for the matching author',async()=>{
+   setSessionUser({userId:'author-1',displayName:'Researcher',email:'user@example.com',role:'contributor',accountStatus:'active',consentTier:'general',avatarUrl:'https://example.com/own.png'});
+   mockFeed([{...archivePhoto('one',100),authorName:'Researcher',authorId:'author-1',license:'ORP_KANGAROO'}, {...archivePhoto('two',1),authorName:'Other Researcher',authorId:'author-2',license:'ORP_BEAVER'}]);
+   vi.useFakeTimers();
+   const {container}=render(<HomeBanner/>);
+   await act(async()=>{});
+   fireEvent.load(screen.getByAltText('Photo one'));
+   expect(container.querySelector('.press-banner-author-avatar')?.getAttribute('src')).toBe('https://example.com/own.png');
+   expect(screen.getByText('OpenRockets Kangaroo License')).toBeInTheDocument();
+   act(()=>vi.advanceTimersByTime(4000));
+   fireEvent.load(screen.getByAltText('Photo two'));
+   expect(container.querySelector('.press-banner-author-avatar')?.getAttribute('src')).toContain('api.dicebear.com');
+ });
+ it('renders the two original sponsors in their own ribbon',()=>{
+   render(<SponsorRibbon/>);
+   expect(screen.getByText('OpenRockets is proudly sponsored by')).toBeInTheDocument();
+   expect(screen.getByRole('link',{name:'Leafcloud'})).toHaveAttribute('href','https://leaf.cloud/');
+   expect(screen.getByRole('link',{name:'Fastmail'})).toHaveAttribute('href','https://www.fastmail.com/');
  });
 });

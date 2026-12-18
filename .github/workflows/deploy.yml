@@ -150,6 +150,10 @@ jobs:
               assert.ok(Array.isArray(featured),'Expected featured image data');
               console.log('Featured published photographs:',featured.length);
               if(featured.length){
+                for(const photo of featured){
+                  assert.ok(['ORP_BEAVER','ORP_EAGLE','ORP_HUMMINGBIRD','ORP_KANGAROO'].includes(photo.license),'Missing actual archive license');
+                  assert.ok(Object.hasOwn(photo,'authorId'),'Missing author identity metadata');
+                }
                 const checks=await Promise.all(featured.map(async photo=>{
                   try{
                     assert.equal(photo.status,'published');
@@ -209,6 +213,10 @@ jobs:
             ['/brand/account-avatar.svg','image/svg+xml'],
             ['/brand/271742354.png','image/png'],
             ['/brand/licences/beaver,png.png','image/png'],
+            ['/brand/licences/hummingbird.png','image/png'],
+            ['/brand/licences/kangarooo.png','image/png'],
+            ['/brand/sponsors/leafcloud-logo.png','image/png'],
+            ['/brand/sponsors/fastmail-logo.png','image/png'],
             ['/brand/communities/sdg-3.png','image/png'],
             ['/brand/ad-info-icon.png','image/png'],
             ['/paper_clip_3d.png','image/png'],

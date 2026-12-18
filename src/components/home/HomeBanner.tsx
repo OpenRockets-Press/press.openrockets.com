@@ -3,6 +3,7 @@ import { getApiBaseUrl } from "@/lib/api";
 import { pressAssetUrl } from "@/lib/pressAssetUrl";
 import { buildBannerSlides, MIN_FEATURED_VIEW_MS, SLIDE_INTERVAL_MS, recordFeaturedView, type BannerSlide } from "@/lib/homeBannerSlides";
 import { BannerLoading } from "./BannerLoading";
+import { BannerAttribution } from "./BannerAttribution";
 
 function BannerFrame({slide,onAdvance,onFailure,visible}:{slide:BannerSlide;onAdvance:()=>void;onFailure:(id:string)=>void;visible:boolean}) {
   const [ready,setReady]=useState(false);
@@ -24,10 +25,10 @@ function BannerFrame({slide,onAdvance,onFailure,visible}:{slide:BannerSlide;onAd
       {ready&&(
         <a className="press-archive-caption" href={slide.href} aria-label={'Open artifact: '+slide.photo.title}>
           <div className="press-archive-caption-inner">
-            <span className="press-archive-eyebrow">From the archive</span>
+            <span className="press-highlight"><span>HIGHLIGHT</span></span>
             <h2>{slide.photo.title}</h2>
             {slide.photo.subtitle&&<p className="press-archive-subtitle">{slide.photo.subtitle}</p>}
-            {slide.photo.authorName&&<p className="press-archive-credit">By {slide.photo.authorName}</p>}
+            <BannerAttribution photo={slide.photo} />
           </div>
         </a>
       )}

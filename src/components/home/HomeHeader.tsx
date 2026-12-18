@@ -4,6 +4,7 @@ import type { HomeInfoModalKind } from "@/components/home/HomeInfoModal";
 import { getSessionUser, subscribeSession, fetchSessionUser, signInHref, signOut, fallbackAvatar } from "@/lib/authStore";
 import { accountGreeting, accountAvatarFallback } from "@/lib/accountPresentation";
 import { LanguagePicker } from "@/components/home/LanguagePicker";
+import { SponsorRibbon } from "./SponsorRibbon";
 import { SearchContext, SidebarContext } from "@/routes/RootLayout";
 import { CATEGORY_HASHTAGS, NORMAL_HASHTAGS } from "@/lib/mockArticles";
 
@@ -181,6 +182,7 @@ export function HomeHeader({ onOpenInfo }: HomeHeaderProps) {
 
   return (
     <header className="home-header" data-testid="home-header">
+      <SponsorRibbon />
       <div className="home-shell">
         <div className="top-row">
           <div style={{ display: 'flex', alignItems: 'center' }}>

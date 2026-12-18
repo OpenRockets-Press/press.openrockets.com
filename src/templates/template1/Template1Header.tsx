@@ -39,7 +39,7 @@ export function Template1Header({ onOpenInfo }: Template1HeaderProps) {
 
           <nav className="template-language-slot" aria-label="Primary" style={{ alignItems: 'center', marginLeft: 'auto' }}>
             <LanguagePicker />
-            <a className="press-account-capsule" href={session?"/profile":signInHref()} onClick={e=>{if(!session)e.currentTarget.href=signInHref();}}>
+            <a className={"press-account-capsule"+(session?"":" press-account-signin")} href={session?"/profile":signInHref()} onClick={e=>{if(!session)e.currentTarget.href=signInHref();}}>
               <span className="press-account-label notranslate">{session?accountGreeting(session.displayName):"Sign in"}</span>
               <img className="profile-avatar-img" src={session?.avatarUrl||accountAvatarFallback} alt="" referrerPolicy="no-referrer" onError={e=>{if(!e.currentTarget.src.endsWith(fallbackAvatar))e.currentTarget.src=pressAssetUrl(fallbackAvatar);}} />
             </a>

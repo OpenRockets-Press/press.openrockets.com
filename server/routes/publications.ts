@@ -130,6 +130,8 @@ publicationsRouter.get('/featured-images', async (c) => {
     title: publications.title,
     subtitle: publications.subtitle,
     authorName: users.displayName,
+    authorId: publications.authorId,
+    license: publications.license,
     imageKey: publications.fileStorageKey,
     status: publications.status,
     viewCount: publications.viewCount,

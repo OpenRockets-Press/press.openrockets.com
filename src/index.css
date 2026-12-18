@@ -6088,3 +6088,43 @@ button.ad-attribution-why:hover {
 .press-gif-spinner{display:block;width:48px;height:48px;object-fit:contain;background:transparent}
 .rich-article-card,.rich-article-card:hover,.rich-card-wrapper,.rich-card-wrapper:hover{box-shadow:none!important}
 @media(max-width:768px){.press-archive-banner .home-banner-frame{min-height:235px;aspect-ratio:16/9}.press-archive-caption-inner{max-width:100%}.press-archive-caption h2{font-size:clamp(1.2rem,5vw,1.75rem)}}
+
+/* Press sponsor band: a separate row keeps the search and account controls intact. */
+.home-header .press-sponsor-ribbon {
+  display:flex; align-items:center; justify-content:center; flex-wrap:wrap; column-gap:12px; row-gap:3px;
+  padding:4px 12px; min-height:39px; box-sizing:border-box;
+  background:#fff; color:#26313b; border-bottom:1px solid #e5e7eb;
+  text-align:center; font:500 12px/1.25 system-ui,sans-serif;
+}
+.press-sponsor-logos { display:inline-flex; align-items:center; justify-content:center; gap:9px; flex:none; }
+.press-sponsor-logos a { display:flex; align-items:center; justify-content:center; text-decoration:none; }
+.press-sponsor-logos a:focus-visible { outline:2px solid #1675be; outline-offset:2px; }
+.press-sponsor-logos img { display:block; object-fit:contain; width:auto; border:0; box-shadow:none; }
+.press-sponsor-logos .press-sponsor-leafcloud { height:32px; }
+.press-sponsor-logos .press-sponsor-fastmail { height:24px; }
+.press-sponsor-and { color:#52606b; font-size:11px; }
+.home-header .press-account-capsule.press-account-signin { background:#000; color:#fff; border-color:#000; }
+.home-header .press-account-capsule.press-account-signin:hover,
+.home-header .press-account-capsule.press-account-signin:focus-visible { background:#222; color:#fff; border-color:#222; }
+
+/* Folded, slanted blue highlight ribbon, without an opaque outer background. */
+.press-highlight { isolation:isolate; position:relative; display:inline-block; margin:3px 0 12px 2px; padding:6px 13px;
+  color:#fff; font:900 italic clamp(.78rem,1.5vw,1.05rem)/1.05 system-ui,sans-serif;
+  letter-spacing:.035em; transform:rotate(-4deg); }
+.press-highlight::before { content:""; position:absolute; inset:3px -4px -5px 10px; z-index:-2; background:#134d75; transform:skew(-10deg,8deg); }
+.press-highlight::after { content:""; position:absolute; inset:0; z-index:-1; background:#168bd3; transform:skew(-10deg); }
+.press-highlight span { color:#fff; text-shadow:0 1px 1px #154f76; }
+.press-banner-attribution { display:flex; align-items:center; flex-wrap:wrap; gap:7px 14px; color:#fff; margin-top:8px; font:500 clamp(.71rem,1.1vw,.88rem)/1.3 system-ui,sans-serif; }
+.press-banner-author,.press-banner-license { display:inline-flex; align-items:center; gap:6px; min-width:0; color:#fff; }
+.press-banner-author-avatar { display:block; width:30px; height:30px; flex:0 0 30px; border-radius:50%; object-fit:cover; background:#dce7ee; border:1px solid rgba(255,255,255,.8); }
+.press-banner-license img { display:block; width:24px; height:24px; object-fit:contain; flex:0 0 24px; }
+@media(max-width:480px){
+  .home-header .press-sponsor-ribbon { padding:3px 8px; column-gap:8px; font-size:11px; }
+  .press-sponsor-logos { gap:6px; }
+  .press-sponsor-logos .press-sponsor-leafcloud { height:28px; }
+  .press-sponsor-logos .press-sponsor-fastmail { height:21px; }
+  .press-highlight { margin-bottom:8px; padding:5px 10px; }
+  .press-banner-author-avatar { width:25px; height:25px; flex-basis:25px; }
+  .press-banner-license img { width:20px; height:20px; flex-basis:20px; }
+  .press-banner-attribution { gap:5px 10px; }
+}

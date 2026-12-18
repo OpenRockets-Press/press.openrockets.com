@@ -1,4 +1,4 @@
-export type FeaturedPhoto = {pubId:string;title:string;subtitle?:string|null;authorName?:string|null;imageKey:string;status:string;viewCount?:number|null};
+export type FeaturedPhoto = {pubId:string;title:string;subtitle?:string|null;authorName?:string|null;authorId?:string|null;authorAvatar?:string|null;license?:string|null;imageKey:string;status:string;viewCount?:number|null};
 export type BannerSlide = {kind:'photo';id:string;src:string;alt:string;photo:FeaturedPhoto;href:string};
 
 export function isFeaturedPhoto(value:unknown):value is FeaturedPhoto {
