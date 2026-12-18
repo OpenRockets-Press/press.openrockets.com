@@ -1,0 +1,52 @@
+name: Press database read-only diagnostic
+on:
+  push:
+    branches: ['diagnostics/press-publications-db-20261218']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check database connectivity and schema on existing VPS
+        env:
+          SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          HOST: ${{ secrets.VPS_HOST }}
+          USER: ${{ secrets.VPS_USERNAME }}
+        run: |
+          set -eu
+          test -n "$SSH_KEY" && test -n "$HOST" && test -n "$USER"
+          install -m 700 -d ~/.ssh
+          umask 077
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_rsa
+          ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh -o BatchMode=yes -o ConnectTimeout=15 "$USER@$HOST" 'bash -s' <<'REMOTE'
+          set -eu
+          cd ~/press.openrockets.com
+          export PATH="$HOME/.bun/bin:/usr/local/bin:$PATH"
+          printf 'MySQL service: '; systemctl is-active mysql || true
+          printf 'MariaDB service: '; systemctl is-active mariadb || true
+          bun -e "$(cat <<'JS'
+          import {db} from './server/db';
+          import {publications,users} from './server/db/schema';
+          import {sql,eq,desc} from 'drizzle-orm';
+          console.log('DATABASE_URL configured:', Boolean(process.env.DATABASE_URL));
+          console.log('Storage endpoint configured:', Boolean(process.env.S3_ENDPOINT));
+          function summarize(e) {
+            const x=e?.cause || e;
+            const code=String(x?.code || e?.name || 'UNKNOWN');
+            console.log('Error code:', /^[A-Za-z0-9_]+$/.test(code)?code:'UNKNOWN');
+            const errno=Number(x?.errno); if(Number.isFinite(errno)) console.log('Error number:',errno);
+            const match=String(x?.sqlMessage||'').match(/Unknown column '([A-Za-z0-9_.]+)'/i);
+            if(match) console.log('Missing column:',match[1]);
+          }
+          async function check(name, work) {try {const r=await work(); console.log(name+': OK');return r;}catch(e){console.log(name+': FAILED');summarize(e);return null;}}
+          await check('Database connectivity',()=>db.execute(sql`SELECT 1`));
+          const counts=await check('Publications count query',()=>db.select({count:sql`count(*)`}).from(publications).where(eq(publications.status,'published')));
+          if(counts) console.log('Published record count:',Number(counts[0]?.count));
+          await check('Publication schema and author join',()=>db.select({pub:publications,author:users.displayName}).from(publications).leftJoin(users,eq(publications.authorId,users.id)).where(eq(publications.status,'published')).orderBy(desc(publications.publishedAt)).limit(1));
+          process.exit(0);
+          JS
+          )"
+          REMOTE
