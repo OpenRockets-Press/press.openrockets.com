@@ -27,6 +27,15 @@ jobs:
           export PATH="$HOME/.bun/bin:/usr/local/bin:$PATH"
           printf 'MySQL service: '; systemctl is-active mysql || true
           printf 'MariaDB service: '; systemctl is-active mariadb || true
+          if sudo -n mysql --batch --skip-column-names -e 'SELECT 1' >/dev/null 2>&1; then
+            echo 'Local administrator read-only query: available'
+            printf 'Local Press schema exists: '; sudo -n mysql --batch --skip-column-names -e "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='orp_db'"
+            printf 'Local Press publication table exists: '; sudo -n mysql --batch --skip-column-names -e "SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='orp_db' AND TABLE_NAME='publications'"
+            printf 'Local Press default database total records: '; sudo -n mysql --batch --skip-column-names -e 'SELECT COUNT(*) FROM orp_db.publications' 2>/dev/null || true
+            printf 'Local Press default database published records: '; sudo -n mysql --batch --skip-column-names -e "SELECT COUNT(*) FROM orp_db.publications WHERE status='published'" 2>/dev/null || true
+          else
+            echo 'Local administrator read-only query: unavailable'
+          fi
           bun -e "$(cat <<'JS'
           import {db} from './server/db';
           import {publications,users} from './server/db/schema';
@@ -46,7 +55,7 @@ jobs:
           import mysql from 'mysql2/promise';
           const value=process.env.DATABASE_URL;
           let uri;
-          try { uri=new URL(value||''); console.log('Database URL parsed: true'); console.log('Database configured for loopback:', ['127.0.0.1','localhost','[::1]'].includes(uri.hostname)); console.log('Database port:', uri.port||'3306'); } catch { console.log('Database URL parsed: false'); }
+          try { uri=new URL(value||''); console.log('Database URL parsed: true'); console.log('Database configured for loopback:', ['127.0.0.1','localhost','[::1]'].includes(uri.hostname)); console.log('Database port:', uri.port||'3306'); console.log('Configured username matches Press default:',decodeURIComponent(uri.username)==='orp_user'); console.log('Configured DB name matches Press default:',decodeURIComponent(uri.pathname.slice(1))==='orp_db'); } catch { console.log('Database URL parsed: false'); }
           async function probeNetwork(host,port) {return new Promise(resolve=>{const s=net.createConnection({host,port}); s.setTimeout(2500);s.on('connect',()=>{s.destroy();resolve('OPEN');});s.on('error',e=>{s.destroy();resolve(e.code||'ERROR');});s.on('timeout',()=>{s.destroy();resolve('TIMEOUT');});});}
           console.log('Local MySQL 127.0.0.1:3306:',await probeNetwork('127.0.0.1',3306));
           console.log('Local MySQL ::1:3306:',await probeNetwork('::1',3306));
