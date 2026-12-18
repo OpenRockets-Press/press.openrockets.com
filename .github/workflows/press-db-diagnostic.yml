@@ -68,7 +68,15 @@ jobs:
               const tables=read("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='"+name+"' AND TABLE_NAME='publications'");
               console.log('Local configured publication table exists:',tables);
               if(tables==='1'){console.log('Local configured published records:',read('SELECT COUNT(*) FROM `'+name+'`.publications WHERE status=\'published\''));}
-              console.log('Local schemas containing publication tables:',read("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_NAME='publications'"));
+              const names=read("SELECT TABLE_SCHEMA FROM information_schema.TABLES WHERE TABLE_NAME='publications'").split('\n').filter(n=>/^[A-Za-z0-9_]+$/.test(n)&&n!=='unavailable');
+              console.log('Local schemas containing publication tables:',names.length);
+              for(const [i,n] of names.entries()){
+                console.log('Candidate '+(i+1)+' total records:',read('SELECT COUNT(*) FROM `'+n+'`.publications'));
+                console.log('Candidate '+(i+1)+' published records:',read('SELECT COUNT(*) FROM `'+n+'`.publications WHERE status=\'published\''));
+                console.log('Candidate '+(i+1)+' last publication date:',read('SELECT DATE(MAX(published_at)) FROM `'+n+'`.publications'));
+                console.log('Candidate '+(i+1)+' user table exists:',read("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA='"+n+"' AND TABLE_NAME='users'"));
+                console.log('Candidate '+(i+1)+' column count:',read("SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA='"+n+"' AND TABLE_NAME='publications'"));
+              }
             }
           }
           async function probeNetwork(host,port) {return new Promise(resolve=>{const s=net.createConnection({host,port}); s.setTimeout(2500);s.on('connect',()=>{s.destroy();resolve('OPEN');});s.on('error',e=>{s.destroy();resolve(e.code||'ERROR');});s.on('timeout',()=>{s.destroy();resolve('TIMEOUT');});});}
