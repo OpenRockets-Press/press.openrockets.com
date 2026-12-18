@@ -6100,7 +6100,7 @@ button.ad-attribution-why:hover {
 .press-sponsor-logos a { display:flex; align-items:center; justify-content:center; text-decoration:none; }
 .press-sponsor-logos a:focus-visible { outline:2px solid #1675be; outline-offset:2px; }
 .press-sponsor-logos img { display:block; object-fit:contain; width:auto; border:0; box-shadow:none; }
-.press-sponsor-logos .press-sponsor-leafcloud { height:30px; }
+.press-sponsor-logos .press-sponsor-leafcloud { height:11px; }
 .press-sponsor-logos .press-sponsor-fastmail { height:17px; }
 .press-sponsor-and { color:#52606b; font-size:11px; }
 .home-header .press-account-capsule.press-account-signin { background:#000; color:#fff; border-color:#000; }
@@ -6120,7 +6120,7 @@ button.ad-attribution-why:hover {
 @media(max-width:480px){
   .home-header .press-sponsor-ribbon { padding:3px 8px; column-gap:8px; font-size:11px; }
   .press-sponsor-logos { gap:6px; }
-  .press-sponsor-logos .press-sponsor-leafcloud { height:26px; }
+  .press-sponsor-logos .press-sponsor-leafcloud { height:9.5px; }
   .press-sponsor-logos .press-sponsor-fastmail { height:15px; }
   .press-highlight { margin-bottom:8px; padding:5px 10px; }
   .press-banner-author-avatar { width:25px; height:25px; flex-basis:25px; }
